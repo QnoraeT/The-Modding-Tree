@@ -79,6 +79,9 @@ function softcap(value, cap, power = 0.5) {
 function shouldNotify(layer){
 	for (id in tmp[layer].upgrades){
 		if (isPlainObject(layers[layer].upgrades[id])){
+			// if (layer === 'i') {
+			// 	console.log(tmp[layer].upgrades[id].currencyInternalName)
+			// }
 			if (canAffordUpgrade(layer, id) && !hasUpgrade(layer, id) && tmp[layer].upgrades[id].unlocked){
 				return true
 			}
@@ -610,6 +613,9 @@ function gameLoop(diff) {
 
 	if (inChallenge('q', 14)) {
 		player.points = player.points.min('ee8')
+	}
+	if (inChallenge('a', 18)) {
+		player.points = player.p.energy
 	}
 
 	player.calcPointGen = diff != 0 ? player.points.sub(previous).div(inChallenge('p', 23) ? 1 : diff) : D(0)

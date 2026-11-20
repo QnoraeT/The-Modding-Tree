@@ -1,0 +1,1342 @@
+"use strict";
+
+const LAYER_NAMES = ["alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta", "theta", "iota", "kappa", "lambda", "mu", "nu", "xi", "omicron", "pi", "rho", "sigma", "tau", "upsilon", "phi", "chi", "psi", "omega"]
+
+function calculate_reward_total_per_loop() {
+    for (let set in REWARD_LIST) {
+        const rewards = {}
+        for (let i = 0; i < REWARD_LIST[set].list.length; i++) {
+            for (let j = 0; j < REWARD_LIST[set].list[i].length; j++) {
+                rewards[REWARD_LIST[set].list[i][j].type] = (rewards[REWARD_LIST[set].list[i][j].type] ?? D(0)).add(REWARD_LIST[set].list[i][j].amt)
+            }
+        }
+        REWARD_LIST[set].total_per_loop = rewards
+    }
+}
+
+/*
+1: unlock l_n buyable 1
+  looped: add 1 free level to l_n buyable 1
+2: boost l_n by 2x
+3: boost l_n based on l_n-1 by x l_n-1.max(1).log10().div(5).add(1).root(n)
+4: boost l_n based on l_n by x l_n.max(1).log10().add(1).sqrt().sub(1).div(2 + 2n).pow10()
+5: unlock l_n buyable 2
+  looped: add 1 free level to l_n buyable 2
+6: boost l_n-1 by 3x
+7: ditto 1
+8: ditto 3
+9. ditto 2
+10. unlock l_n buyable 3
+  looped: add 1 free level to l_n buyable 3
+11. ditto 2
+12. ditto 1
+13. ditto 6
+14. ditto 7
+15. ditto 5
+16. ditto 3
+17. boost l_n by x(2+n)
+18. ditto 2
+19. ditto 4
+20. 3x ditto 1 and 5
+21. ditto 6
+22. ditto 7
+23. ditto 2
+24. ditto 3
+25. 2x ditto 5
+26. boost l_n-1 by x l_n.max(1).log10().add(1).pow(0.5n)
+27. ditto 1
+28. ditto 6
+29. ditto 2
+30. 2x ditto 17
+31. ditto 2
+32. ditto 5
+33. ditto 26
+34. ditto 4
+35. ditto 10
+36. ditto 2
+37. ditto 2
+38. ditto 3
+39. ditto 17
+40. ditto 2, 3, 4, 17
+*/
+
+const REWARD_LIST = {
+    set1: {
+        list: [
+            [{ type: "buy_1", amt: D(1) }], // buyable 1
+            [{ type: "mul_1", amt: D(1) }], // x2 flat to current
+            [{ type: "pre_1", amt: D(1) }], // l_n-1.max(1).log10().div(5).add(1).root(n) boosts current
+            [{ type: "slf_1", amt: D(1) }], // l_n.max(1).log10().add(1).sqrt().sub(1).div(2 + 2n).pow10() boost to self
+            [{ type: "buy_2", amt: D(1) }], // buyable 2
+            [{ type: "pre_2", amt: D(1) }], // x3 flat to previous
+            [{ type: "buy_1", amt: D(1) }], // buyable 1
+            [{ type: "pre_1", amt: D(1) }], // l_n-1.max(1).log10().div(5).add(1).root(n) boosts current
+            [{ type: "mul_1", amt: D(1) }], // x2 flat to current
+            [{ type: "buy_3", amt: D(1) }], // buyable 3
+            [{ type: "mul_1", amt: D(1) }], // x2 flat to current
+            [{ type: "buy_1", amt: D(1) }], // buyable 1
+            [{ type: "pre_2", amt: D(1) }], // x3 flat to previous
+            [{ type: "buy_1", amt: D(1) }], // buyable 1
+            [{ type: "buy_2", amt: D(1) }], // buyable 2
+            [{ type: "pre_1", amt: D(1) }], // l_n-1.max(1).log10().div(5).add(1).root(n) boosts current
+            [{ type: "mul_2", amt: D(1) }], // x(2 + n) flat to current
+            [{ type: "mul_1", amt: D(1) }], // x2 flat to current
+            [{ type: "slf_1", amt: D(1) }], // l_n.max(1).log10().add(1).sqrt().sub(1).div(2 + 2n).pow10() boost to self
+            [{ type: "buy_1", amt: D(2) }, { type: "buy_2", amt: D(1) }], // buyable 1 (x2) and buyable 2 (x1)
+            [{ type: "pre_2", amt: D(1) }], // x3 flat to previous
+            [{ type: "buy_1", amt: D(1) }], // buyable 1
+            [{ type: "mul_1", amt: D(1) }], // x2 flat to current
+            [{ type: "pre_1", amt: D(1) }], // l_n-1.max(1).log10().div(5).add(1).root(n) boosts current
+            [{ type: "buy_2", amt: D(1) }], // buyable 2 (x2)
+            [{ type: "pre_3", amt: D(1) }], // xl_n.max(1).log10().add(1).pow(0.5n) boost to previous
+            [{ type: "buy_1", amt: D(1) }], // buyable 1
+            [{ type: "pre_2", amt: D(1) }], // x3 flat to previous
+            [{ type: "mul_1", amt: D(1) }], // x2 flat to current
+            [{ type: "mul_2", amt: D(2) }], // x(2 + n) flat to current (x2)
+            [{ type: "mul_1", amt: D(1) }], // x2 flat to current
+            [{ type: "buy_2", amt: D(1) }], // buyable 2
+            [{ type: "pre_3", amt: D(1) }], // xl_n.max(1).log10().add(1).pow(0.5n) boost to previous
+            [{ type: "slf_1", amt: D(1) }], // l_n.max(1).log10().add(1).sqrt().sub(1).div(2 + 2n).pow10() boost to self
+            [{ type: "buy_3", amt: D(1) }], // buyable 3
+            [{ type: "mul_1", amt: D(1) }], // x2 flat to current
+            [{ type: "mul_1", amt: D(1) }], // x2 flat to current
+            [{ type: "pre_1", amt: D(1) }], // l_n-1.max(1).log10().div(5).add(1).root(n) boosts current
+            [{ type: "mul_2", amt: D(1) }], // x(2 + n) flat to current
+            [{ type: "mul_1", amt: D(1) }, { type: "pre_1", amt: D(0.75) }, { type: "slf_1", amt: D(0.75) }, { type: "mul_2", amt: D(1) }], // a lot
+
+        ],
+        total_per_loop: {}
+    }
+}
+
+// this MUST be done IMMEDIATELY, it is self contained and therefore should run before any other code takes place
+calculate_reward_total_per_loop();
+
+function reward_count(upg_count, set) {
+    const rewards = {}
+    let intervals = Decimal.div(upg_count, REWARD_LIST[set].list.length).floor()
+    for (let reward in REWARD_LIST[set].total_per_loop) {
+        rewards[reward] = REWARD_LIST[set].total_per_loop[reward].mul(intervals)
+    }
+
+    if (upg_count.lte(1e12)) {
+        for (let i = 0; i < upg_count.mod(REWARD_LIST[set].list.length).toNumber(); i++) {
+            for (let j = 0; j < REWARD_LIST[set].list[i].length; j++) {
+                rewards[REWARD_LIST[set].list[i][j].type] = rewards[REWARD_LIST[set].list[i][j].type].add(REWARD_LIST[set].list[i][j].amt)
+            }
+        }
+    }
+
+    return rewards
+}
+
+function reward_eff(upg_count, set, layer_num) {
+    let prev_layer_amt = D(0)
+    if (layer_num.eq(0)) {
+        prev_layer_amt = player.i.resources[0]
+    } else {
+        // at 6:
+            // layer_num = 6 (index 4), prev = 3
+            // layer_num = 5 (index 3), prev = 2
+            // layer_num = 4 (index 2), prev = 1
+            // layer_num = 3 (index 1), prev = 0
+        // at 7:
+            // layer_num = 7 (index 4), prev = 3
+            // layer_num = 6 (index 3), prev = 2
+            // layer_num = 5 (index 2), prev = 1
+            // layer_num = 4 (index 1), prev = 0
+        if (player.i.highest_layer.gte(5)) {
+            if (player.i.highest_layer.eq(layer_num)) {
+                prev_layer_amt = player.i.resources[3]
+            }
+            if (player.i.highest_layer.sub(1).eq(layer_num)) {
+                prev_layer_amt = player.i.resources[2]
+            }
+            if (player.i.highest_layer.sub(2).eq(layer_num)) {
+                prev_layer_amt = player.i.resources[1]
+            }
+            if (player.i.highest_layer.sub(3).eq(layer_num)) {
+                // use the formula for prestige layer resources
+                // l_2 = l_1.div(1e20 ^ (1.1 ^ layer#)).root(4 * 1.1 ^ layer#)
+                prev_layer_amt = player.i.resources[1].pow(
+                    tmp.i.layer_scaling.root.mul(player.i.highest_layer.sub(1).pow_base(tmp.i.layer_scaling.root_scale))
+                ).mul(
+                    tmp.i.layer_scaling.req.pow(player.i.highest_layer.sub(1).pow_base(tmp.i.layer_scaling.req_scale))
+                )
+            }
+        } else {
+            prev_layer_amt = player.i.resources[layer_num.sub(1).max(0).toNumber()]
+        }
+    }
+
+    let curr_layer_amt = D(0)
+    if (layer_num.eq(0)) {
+        curr_layer_amt = player.i.resources[0]
+    } else {
+        if (player.i.highest_layer.gte(5)) {
+            if (player.i.highest_layer.eq(layer_num)) {
+                curr_layer_amt = player.i.resources[4]
+            }
+            if (player.i.highest_layer.sub(1).eq(layer_num)) {
+                curr_layer_amt = player.i.resources[3]
+            }
+            if (player.i.highest_layer.sub(2).eq(layer_num)) {
+                curr_layer_amt = player.i.resources[2]
+            }
+            if (player.i.highest_layer.sub(3).eq(layer_num)) {
+                curr_layer_amt = player.i.resources[1]
+            }
+        } else {
+            curr_layer_amt = player.i.resources[layer_num.toNumber()]
+        }
+    }
+    
+    const reward_list = reward_count(upg_count, set)
+
+    for (let reward in reward_list) {
+        switch (reward) {
+            case "buy_1":
+            case "buy_2":
+            case "buy_3":
+                // first level unlocks buyable, further levels add one free level per upg level
+                reward_list[reward] = reward_list[reward].sub(1)
+                break;
+            case "mul_1":
+                // x2 flat to current
+                reward_list[reward] = reward_list[reward].pow_base(2)
+                break;
+            case "mul_2":
+                // x(2 + n) flat to current
+                reward_list[reward] = reward_list[reward].pow_base(Decimal.pow(2, layer_num.add(1)))
+                break;
+            case "pre_1":
+                // l_n-1.max(1).log10().div(5).add(1).pow(1) boosts current
+                reward_list[reward] = reward_list[reward].pow_base(Decimal.max(prev_layer_amt, 1).log10().div(5).add(1).pow(1))
+                break;
+            case "pre_2":
+                // x3 flat to previous
+                reward_list[reward] = reward_list[reward].pow_base(Decimal.pow(4, layer_num.add(1)))
+                break;
+            case "pre_3":
+                // xl_n.max(1).log10().add(1).pow(0.5n) boost to previous
+                reward_list[reward] = reward_list[reward].pow_base(Decimal.max(curr_layer_amt, 1).log10().add(1).pow(layer_num.add(1).mul(0.5)))
+                break;
+            case "slf_1":
+                // l_n.max(1).log10().add(1).sqrt().sub(1).div(2 + 2n).pow10() boost to self
+                reward_list[reward] = reward_list[reward].pow_base(Decimal.max(curr_layer_amt, 1).log10().add(1).sqrt().sub(1).div(layer_num.mul(3).add(5)).pow10())
+                break;
+            default:
+                throw new Error(`invalid reward ${reward} in reward_eff (${upg_count}, ${set}, ${layer_num})`)
+        }
+    }
+
+    return reward_list
+}
+
+function next_upg_disp(upg_count, set, layer_num) {
+    // todo: optimize this somehow
+    // or make this a data thingy in layer i
+    // idk
+    const curr_count = reward_count(upg_count, set)
+    const next_count = reward_count(upg_count.add(1), set)
+    const diff_count = {}
+    for (let reward in curr_count) {
+        diff_count[reward] = next_count[reward].sub(curr_count[reward])
+    }
+
+    const curr_effs = reward_eff(upg_count, set, layer_num)
+    const next_effs = reward_eff(upg_count.add(1), set, layer_num)
+    const diffs = {}
+    for (let reward in curr_effs) {
+        switch (reward) {
+            case "buy_1":
+            case "buy_2":
+            case "buy_3":
+                if (diff_count[reward].gt(0)) {
+                    diffs[reward] = next_effs[reward].sub(curr_effs[reward])
+                }
+                break;
+            case "mul_1":
+            case "mul_2":
+            case "pre_1":
+            case "pre_2":
+            case "pre_3":
+            case "slf_1":
+                if (diff_count[reward].gt(0)) {
+                    diffs[reward] = next_effs[reward].div(curr_effs[reward])
+                }
+                break;
+            default:
+                throw new Error(`invalid reward in next_upg_disp (${upg_count}, ${set}, ${layer_num})`)
+        }
+    }
+
+    for (let reward in diff_count) {
+        if (diff_count[reward].gt(0)) {
+            switch (reward) {
+                case "buy_1":
+                    diffs[reward] = curr_effs[reward].gte(0)
+                        ? `+${format(diffs[reward])} free level(s) to ${get_infl_name(layer_num)} Buyable 1`
+                        : `Unlock ${get_infl_name(layer_num)} Buyable 1`
+                    break;
+                case "buy_2":
+                    diffs[reward] = curr_effs[reward].gte(0)
+                        ? `+${format(diffs[reward])} free level(s) to ${get_infl_name(layer_num)} Buyable 2`
+                        : `Unlock ${get_infl_name(layer_num)} Buyable 2`
+                    break;
+                case "buy_3":
+                    diffs[reward] = curr_effs[reward].gte(0)
+                        ? `+${format(diffs[reward])} free level(s) to ${get_infl_name(layer_num)} Buyable 3`
+                        : `Unlock ${get_infl_name(layer_num)} Buyable 3`
+                    break;
+                case "mul_1":
+                case "mul_2":
+                    diffs[reward] = `&times;${format(diffs[reward], 1)} to ${get_infl_name(layer_num)} gain`
+                    break;
+                case "pre_1":
+                    diffs[reward] = `&times;${format(diffs[reward], 2)} to ${get_infl_name(layer_num)} gain based on ${get_infl_name(layer_num.sub(1).max(0))}`
+                    break;
+                case "pre_2":
+                    diffs[reward] = `&times;${format(diffs[reward], 2)} to ${get_infl_name(layer_num.sub(1).max(0))} gain`
+                    break;
+                case "pre_3":
+                    diffs[reward] = `&times;${format(diffs[reward], 2)} to ${get_infl_name(layer_num.sub(1).max(0))} gain based on ${get_infl_name(layer_num)}`
+                    break;
+                case "slf_1":
+                    diffs[reward] = `&times;${format(diffs[reward], 2)} to ${get_infl_name(layer_num)} gain based on ${get_infl_name(layer_num)}`
+                    break;
+                default:
+                    throw new Error(`invalid reward in next_upg_disp (${upg_count}, ${set}, ${layer_num})`)
+            }
+        }
+    }
+
+    let txt = ``
+    for (let reward in diffs) {
+        txt += diffs[reward] + ' '
+    }
+
+    return txt
+}
+
+function reset_upg_descs(index) { 
+    let layer_num = index === 0
+                ? D(0)
+                : player.i.highest_layer.gte(5)
+                    ? Decimal.add(player.i.highest_layer, index).sub(4)
+                    : D(index)
+
+    for (let index_2 = 0; index_2 < 5; index_2++) {
+        let str
+        if (index === 1) {
+            str = next_upg_disp(player.i.upgrade_count[0].add(index_2), "set1", D(0))
+        } else {
+            str = next_upg_disp(player.i.upgrade_count[index].add(index_2), "set1", layer_num)
+        }
+        player.i.upg_disp[index][index_2] = str
+    }
+}
+
+function get_infl_upg_cost(layer, num) {
+    let cost = Decimal.add(layer, 1).mul(0.05).add(1).pow(num.pow(2)).mul(Decimal.add(layer, 2).pow(num)).mul(10);
+    return cost
+}
+
+function get_infl_upg_target(layer, resource) {
+    if (Decimal.lt(resource, 10)) {
+        return D(0)
+    }
+
+    let a = Decimal.add(layer, 1).mul(0.05).add(1).log10()
+    let b = Decimal.add(layer, 2).log10()
+    let c = D(10).log10()
+    let target = resource.log10().sub(c).mul(a).mul(4).add(b.pow(2)).sqrt().sub(b).div(a).div(2);
+    return target
+}
+
+function get_infl_name(layer) {
+    if (Decimal.lt(layer, 0)) {
+        return `NEGATIVE`
+        return `-${get_infl_name(Decimal.neg(layer))}`
+    }
+    let txt = LAYER_NAMES[Decimal.mod(layer, LAYER_NAMES.length).toNumber()]
+    txt = txt.slice(0, 1).toUpperCase() + txt.slice(1, txt.length)
+
+    if (Decimal.gte(layer, LAYER_NAMES.length)) {
+        txt += `<sup>${format(Decimal.div(layer, LAYER_NAMES.length).add(1).floor())}</sup>`
+    }
+    return txt
+}
+
+addLayer('i', {
+    name: "inf. layers", // This is optional, only used in a few places, If absent it just uses the layer id.
+    symbol: 'I', // This appears on the layer's node. Default is the id with the first letter capitalized
+    position: 3, // Horizontal position within a row. By default it uses the layer id and sorts in alphabetical order
+    row: 2, // Row the layer is in on the tree (0 is the first row)
+	branches: ['a'],
+    hotkeys: [
+    ],
+    layerShown(){ return challengeCompletions('a', 18).gte(1) },
+    startData() { 
+        return {
+            unlocked: true,
+            highest_layer: D(0),
+            // store the first and then the last 4 layers
+            resources: [D(0), D(0), D(0), D(0), D(0)],
+            prev_upg_count: [D(0), D(0), D(0), D(0), D(0)],
+            upgrade_count: [D(0), D(0), D(0), D(0), D(0)],
+            upg_disp: [[], [], [], [], []],
+            upg_disp_cooldowns: [0, 0, 0, 0, 0],
+            stun: 0
+        }
+    },
+    color: "#ffffff",
+    requires: D(0), // Can be a function that takes requirement increases into account
+    resource: "alpha", // Name of prestige currency
+    update(diff) {
+        if (typeof player.i.resources != "object") {
+            player.i.resources = [D(0), D(0), D(0), D(0), D(0)]
+        }
+
+        // all 11-15 to 55 upgrades are repeatable, 
+        const UNSAFE_UPGRADES = [11, 12, 13, 14, 15, 21, 22, 23, 24, 25, 31, 32, 33, 34, 35, 41, 42, 43, 44, 45, 51, 52, 53, 54, 55]
+        player.i.upgrades = player.i.upgrades.filter((upg) => { return !UNSAFE_UPGRADES.includes(upg) })
+
+        player.i.stun--
+        
+        for (let i = 0; i < player.i.resources.length; i++) {
+            player.i.upg_disp_cooldowns[i]--
+
+            if (player.i.upg_disp_cooldowns[i] < 0) {
+                reset_upg_descs(i)
+                if (Decimal.neq(player.i.prev_upg_count[i], player.i.upgrade_count[i])) {
+                    player.i.upg_disp_cooldowns[i] = 1
+                } else {
+                    player.i.upg_disp_cooldowns[i] = 20
+                }
+            }
+
+            player.i.prev_upg_count[i] = player.i.upgrade_count[i]
+        }
+
+        if (player.i.stun < 0 && challengeCompletions('a', 18).gte(1)) {
+            for (let i = 0; i < player.i.resources.length; i++) {
+                if (player.i.highest_layer.gte(5)) {
+                    player.i.upgrade_count[0] = get_infl_upg_target(D(0), player.i.resources[0]).ceil()
+                    tmp.i.buyables[11].buyMax()
+                    tmp.i.buyables[12].buyMax()
+                    tmp.i.buyables[13].buyMax()
+                    
+                    player.i.upgrade_count[1] = get_infl_upg_target(player.i.highest_layer.add(1).sub(4), player.i.resources[1]).ceil()
+                    tmp.i.buyables[21].buyMax()
+                    tmp.i.buyables[22].buyMax()
+                    tmp.i.buyables[23].buyMax()
+
+                    player.i.upgrade_count[2] = get_infl_upg_target(player.i.highest_layer.add(2).sub(4), player.i.resources[2]).ceil()
+                    tmp.i.buyables[31].buyMax()
+                    tmp.i.buyables[32].buyMax()
+                    tmp.i.buyables[33].buyMax()
+
+                } else {
+                    if (player.i.highest_layer.gte(3)) {
+                        player.i.upgrade_count[0] = get_infl_upg_target(D(0), player.i.resources[0]).ceil()
+                        tmp.i.buyables[11].buyMax()
+                        tmp.i.buyables[12].buyMax()
+                        tmp.i.buyables[13].buyMax()
+                    }
+                    if (player.i.highest_layer.gte(4)) {
+                        player.i.upgrade_count[1] = get_infl_upg_target(D(1), player.i.resources[1]).ceil()
+                        tmp.i.buyables[21].buyMax()
+                        tmp.i.buyables[22].buyMax()
+                        tmp.i.buyables[23].buyMax()
+                    }
+                }
+
+                let gen = tmp.i.resource_gain[i]
+
+                if (player.i.highest_layer.gte(5)) {
+                    if (i >= 3) {
+                        gen = D(0)
+                    }
+                } else {
+                    if (player.i.highest_layer.lt(3)) {
+                        if (i >= 1) {
+                            gen = D(0)
+                        }
+                    }
+                    if (player.i.highest_layer.lt(4)) {
+                        if (i >= 2) {
+                            gen = D(0)
+                        }
+                    }
+                    if (player.i.highest_layer.lt(5)) {
+                        if (i >= 3) {
+                            gen = D(0)
+                        }
+                    }
+                }
+    
+                player.i.resources[i] = Decimal.add(player.i.resources[i], gen.mul(player.globalTS).mul(diff))
+    
+                if (i === 0) {
+                    player.i.points = player.i.resources[0]
+                    player.i.total = Decimal.add(player.i.total, gen.mul(player.globalTS).mul(diff))
+                    player.i.best = Decimal.max(player.i.best, player.i.points)
+                }
+            }
+        }
+    },
+    layer_scaling() {
+        const obj = {
+            req: D(1e20),
+            req_scale: D(1.1),
+            root: D(4),
+            root_scale: D(1.1)
+        }
+        
+        return obj
+    },
+    total_rewards() {
+        const arr = [{}, {}, {}, {}, {}]
+        for (let i = 0; i < 5; i++) {
+            arr[i] = reward_count(player.i.upgrade_count[i], "set1")
+        }
+        return arr
+    },
+    total_effs() { 
+        const arr = [{}, {}, {}, {}, {}]
+        for (let i = 0; i < 5; i++) {
+            let layer_num
+            if (i === 0) {
+                layer_num = D(0)
+            } else {
+                if (player.i.highest_layer.gte(5)) {
+                    layer_num = player.i.highest_layer.add(i).sub(4)
+                } else {
+                    layer_num = D(i)
+                }
+            }
+
+            arr[i] = reward_eff(player.i.upgrade_count[i], "set1", layer_num)
+        }
+        return arr
+    },
+    layer_colors() {
+        const arr = [{}, {}, {}, {}, {}, {}]
+        for (let i = 0; i < 6; i++) {
+            let eff_layer_num = i === 0
+                ? D(0)
+                : player.i.highest_layer.gte(5)
+                    ? player.i.highest_layer.add(i).sub(4)
+                    : D(i)
+
+            if (eff_layer_num.gte(100)) {
+                eff_layer_num = eff_layer_num.div(100).log2().add(1).mul(100)
+            }
+
+            arr[i] = {
+                main: gRC(Decimal.mul(eff_layer_num, 0.25).toNumber(), 1, 1),
+                text: gRC(Decimal.mul(eff_layer_num, 0.25).toNumber(), 1, 0.2),
+                cannotBuy: gRC(Decimal.mul(eff_layer_num, 0.25).toNumber(), 0.25, 1),
+                canBuy: gRC(Decimal.mul(eff_layer_num, 0.25).toNumber(), 0.75, 1),
+            }
+        }
+        return arr
+    },
+    resource_gain() {
+        // length 6 array here because of the prestige mechanic, you need to know how much l_6 you gain despite you not actually having any data for l_6
+        // the data for l_6 will be generated as soon as you prestige for l_6
+        const arr = [D(0), D(0), D(0), D(0), D(0), D(0)]
+        arr[0] = D(1)
+
+        if (player.i.highest_layer.gte(5)) {
+            // TODO for arr[1]
+
+            arr[1] = player.i.resources[0].max(1).log10().div(
+                tmp.i.layer_scaling.root.pow(
+                    (player.i.highest_layer.sub(2)).sub(1)
+                ).mul(
+                    tmp.i.layer_scaling.root_scale.pow(
+                        (player.i.highest_layer.sub(2)).pow(2).sub((player.i.highest_layer.sub(2)).mul(3)).add(2).div(2)
+                    )
+                )
+            ).pow10()
+            for (let i = 2; i < 6; i++) {
+                arr[i] = player.i.resources[i - 1].div(
+                    tmp.i.layer_scaling.req.pow(
+                        tmp.i.layer_scaling.req_scale.pow(Decimal.add(player.i.highest_layer, i - 1).sub(4))
+                    )
+                ).root(
+                    tmp.i.layer_scaling.root.pow(
+                        tmp.i.layer_scaling.root_scale.pow(Decimal.add(player.i.highest_layer, i - 1).sub(4))
+                    )
+                ).floor()
+            }
+        } else {
+            // l_2 = l_1.div(1e20 ^ (1.1 ^ layer#)).root(4 * 1.1 ^ layer#)
+            arr[1] = player.i.resources[0].div(tmp.i.layer_scaling.req).root(tmp.i.layer_scaling.root).floor()
+            for (let i = 2; i < 6; i++) {
+                arr[i] = player.i.resources[i - 1].div(
+                    tmp.i.layer_scaling.req.pow(tmp.i.layer_scaling.req_scale.pow(i - 1))
+                ).root(
+                    tmp.i.layer_scaling.root.pow(tmp.i.layer_scaling.root_scale.pow(i - 1))
+                ).floor()
+            }
+        }
+
+
+        arr[0] = arr[0].mul(tmp.i.buyables[11].effect)
+        arr[0] = arr[0].mul(tmp.i.total_effs[0]["mul_1"])
+        arr[0] = arr[0].mul(tmp.i.total_effs[0]["mul_2"])
+        arr[0] = arr[0].mul(tmp.i.total_effs[0]["pre_1"])
+        arr[0] = arr[0].mul(tmp.i.total_effs[0]["pre_2"])
+        arr[0] = arr[0].mul(tmp.i.total_effs[0]["pre_3"])
+        arr[0] = arr[0].mul(tmp.i.total_effs[0]["slf_1"])
+
+        arr[0] = arr[0].mul(tmp.i.total_effs[1]["pre_2"])
+        arr[0] = arr[0].mul(tmp.i.total_effs[1]["pre_3"])
+
+        arr[0] = arr[0].mul(tmp.i.resource_eff[1])
+        arr[0] = arr[0].mul(tmp.i.resource_eff[2])
+        arr[0] = arr[0].mul(tmp.i.resource_eff[3])
+        arr[0] = arr[0].mul(tmp.i.resource_eff[4])
+
+        for (let i = 1; i < 5; i++) {
+            arr[i] = arr[i].mul(tmp.i.buyables[11 + 10 * i].effect)
+            arr[i] = arr[i].mul(tmp.i.total_effs[i]["mul_1"])
+            arr[i] = arr[i].mul(tmp.i.total_effs[i]["mul_2"])
+            arr[i] = arr[i].mul(tmp.i.total_effs[i]["pre_1"])
+            arr[i] = arr[i].mul(tmp.i.total_effs[i]["slf_1"])
+
+            if (i < 4) {
+                arr[i] = arr[i].mul(tmp.i.total_effs[i + 1]["pre_2"])
+                arr[i] = arr[i].mul(tmp.i.total_effs[i + 1]["pre_3"])
+    
+                arr[i] = arr[i].mul(tmp.i.resource_eff[i + 1])
+            }
+            if (i < 3) {
+                arr[i] = arr[i].mul(tmp.i.resource_eff[i + 2])
+            }
+            if (i < 2) {
+                arr[i] = arr[i].mul(tmp.i.resource_eff[i + 3])
+            }
+        }
+
+        return arr
+    },
+    resource_next() {
+        const arr = [D(0), D(0), D(0), D(0), D(0)]
+        // this is used for the next one, so arr[0] actually means arr[0] needed for next arr[1] point
+
+        if (player.i.highest_layer.gte(5)) {
+            arr[0] = tmp.i.resource_gain[1] 
+            
+            arr[0] = arr[0].div(tmp.i.buyables[21].effect)
+            arr[0] = arr[0].div(tmp.i.total_effs[1]["mul_1"])
+            arr[0] = arr[0].div(tmp.i.total_effs[1]["mul_2"])
+            arr[0] = arr[0].div(tmp.i.total_effs[1]["pre_1"])
+            arr[0] = arr[0].div(tmp.i.total_effs[1]["slf_1"])
+            
+            arr[0] = arr[0].div(tmp.i.total_effs[2]["pre_2"])
+            arr[0] = arr[0].div(tmp.i.total_effs[2]["pre_3"])
+            
+            arr[0] = arr[0].div(tmp.i.resource_eff[2])
+            arr[0] = arr[0].div(tmp.i.resource_eff[3])
+            arr[0] = arr[0].div(tmp.i.resource_eff[4])
+
+            arr[0] = arr[0].add(1)
+
+            arr[0] = arr[0].log10().mul(
+                tmp.i.layer_scaling.root.pow(
+                    (player.i.highest_layer.sub(2)).sub(1)
+                ).mul(
+                    tmp.i.layer_scaling.root_scale.pow(
+                        (player.i.highest_layer.sub(2)).pow(2).sub((player.i.highest_layer.sub(2)).mul(3)).add(2).div(2)
+                    )
+                )
+            ).pow10()
+
+            for (let i = 1; i < 5; i++) {
+                arr[i] = tmp.i.resource_gain[i + 1]
+
+                if (i < 4) {
+                    arr[i] = arr[i].div(tmp.i.buyables[21 + 10 * i].effect)
+                    arr[i] = arr[i].div(tmp.i.total_effs[i + 1]["mul_1"])
+                    arr[i] = arr[i].div(tmp.i.total_effs[i + 1]["mul_2"])
+                    arr[i] = arr[i].div(tmp.i.total_effs[i + 1]["pre_1"])
+                    arr[i] = arr[i].div(tmp.i.total_effs[i + 1]["slf_1"])
+                }
+
+                if (i < 3) {
+                    arr[i] = arr[i].div(tmp.i.total_effs[i + 2]["pre_2"])
+                    arr[i] = arr[i].div(tmp.i.total_effs[i + 2]["pre_3"])
+    
+                    arr[i] = arr[i].div(tmp.i.resource_eff[i + 2])
+                }
+
+                if (i < 2) {
+                    arr[i] = arr[i].div(tmp.i.resource_eff[i + 3])
+                }
+
+                arr[i] = arr[i].add(1)
+
+                arr[i] = arr[i].pow(
+                    tmp.i.layer_scaling.root.pow(
+                        tmp.i.layer_scaling.root_scale.pow(Decimal.add(player.i.highest_layer, i).sub(4))
+                    )
+                ).mul(
+                    tmp.i.layer_scaling.req.pow(
+                        tmp.i.layer_scaling.req_scale.pow(Decimal.add(player.i.highest_layer, i).sub(4))
+                    )
+                )
+            }
+        } else {
+            arr[0] = tmp.i.resource_gain[1] 
+            
+            arr[0] = arr[0].div(tmp.i.buyables[21].effect)
+            arr[0] = arr[0].div(tmp.i.total_effs[1]["mul_1"])
+            arr[0] = arr[0].div(tmp.i.total_effs[1]["mul_2"])
+            arr[0] = arr[0].div(tmp.i.total_effs[1]["pre_1"])
+            arr[0] = arr[0].div(tmp.i.total_effs[1]["slf_1"])
+            
+            arr[0] = arr[0].div(tmp.i.total_effs[2]["pre_2"])
+            arr[0] = arr[0].div(tmp.i.total_effs[2]["pre_3"])
+            
+            arr[0] = arr[0].div(tmp.i.resource_eff[2])
+            arr[0] = arr[0].div(tmp.i.resource_eff[3])
+            arr[0] = arr[0].div(tmp.i.resource_eff[4])
+
+            arr[0] = arr[0].add(1)
+
+            arr[0] = arr[0].pow(tmp.i.layer_scaling.root).mul(tmp.i.layer_scaling.req)
+            for (let i = 1; i < 5; i++) {
+                arr[i] = tmp.i.resource_gain[i + 1]
+
+                if (i < 4) {
+                    arr[i] = arr[i].div(tmp.i.buyables[21 + 10 * i].effect)
+                    arr[i] = arr[i].div(tmp.i.total_effs[i + 1]["mul_1"])
+                    arr[i] = arr[i].div(tmp.i.total_effs[i + 1]["mul_2"])
+                    arr[i] = arr[i].div(tmp.i.total_effs[i + 1]["pre_1"])
+                    arr[i] = arr[i].div(tmp.i.total_effs[i + 1]["slf_1"])
+                }
+
+                if (i < 3) {
+                    arr[i] = arr[i].div(tmp.i.total_effs[i + 2]["pre_2"])
+                    arr[i] = arr[i].div(tmp.i.total_effs[i + 2]["pre_3"])
+    
+                    arr[i] = arr[i].div(tmp.i.resource_eff[i + 2])
+                }
+
+                if (i < 2) {
+                    arr[i] = arr[i].div(tmp.i.resource_eff[i + 3])
+                }
+
+                arr[i] = arr[i].add(1)
+                
+                arr[i] = arr[i].pow(
+                    tmp.i.layer_scaling.root.pow(tmp.i.layer_scaling.root_scale.pow(i))
+                ).mul(
+                    tmp.i.layer_scaling.req.pow(tmp.i.layer_scaling.req_scale.pow(i))
+                )
+            }
+        }
+        return arr
+    },
+    resource_eff() {
+        const arr = [D(1), D(1), D(1), D(1), D(1)]
+        // arr[1] is used for arr[1] boosting arr[0], this one uses a varied formula due to layer compression
+        // formulae pending
+
+        arr[0] = Decimal.max(player.i.best, 10).log10().log2().div(10).add(1)
+
+        let boost_formula = (layer, amt) => {
+            let eff = Decimal.pow(amt.add(1), layer.sub(1).mul(0.25).add(0.75))
+            if (player.i.highest_layer.gte(5)) {
+                if (layer.eq(1)) {
+                    eff = amt.add(1).pow(tmp.i.layer_scaling.root.pow(
+                        (player.i.highest_layer.sub(2)).sub(1)
+                    ).mul(
+                            tmp.i.layer_scaling.root_scale.pow(
+                                (player.i.highest_layer.sub(2)).pow(2).sub((player.i.highest_layer.sub(2)).mul(3)).add(2).div(2)
+                            )
+                        )
+                    ).pow(layer.sub(1).mul(0.25).add(0.75))
+                    .pow(player.i.highest_layer.sub(4).mul(2))
+                    
+                } else {
+                    eff = eff.pow((layer.sub(1).mul(0.5).add(1)).div(layer.sub(1).mul(0.25).add(0.75)))
+                }
+            }
+            if (layer.gte(5)) {
+                eff = eff.pow(4/3)
+            }
+
+            // softcap required otherwise you inflate :D
+            let softcapStart = D(1e10)
+            let softcapPower = D(1)
+
+            if (eff.gte(softcapStart)) {
+                eff = eff.log10().log(softcapStart.log10()).ln().div(softcapPower).add(1).pow(softcapPower).pow_base(softcapStart.log10()).pow10()
+            }
+            return eff
+        }
+
+        if (player.i.highest_layer.gte(5)) {
+            // estimate layer_1 to be layer_0.div(req).root(root) based on the fact that all other bonuses scale sub-exponentially (dilate or log) so they will be come negligible (hopefully)
+            arr[1] = boost_formula(D(1), player.i.resources[0].div(tmp.i.layer_scaling.req).root(tmp.i.layer_scaling.root))
+            for (let i = 2; i < 5; i++) {
+                arr[i] = boost_formula(player.i.highest_layer.add(i).sub(4), player.i.resources[i])
+            }
+        } else {
+            arr[1] = boost_formula(D(1), player.i.resources[1])
+            for (let i = 2; i < 5; i++) {
+                arr[i] = boost_formula(D(i), player.i.resources[i])
+            }
+        }
+        return arr
+    },
+    doReset() {
+        return
+    },
+    tabFormat: {
+        "Main": {
+            content: [
+                ["column", 
+                    // [
+                    //     ["column", 
+                    //         [
+                    //             ["display-text",
+                    //             function() { return `<h2 style="color: ${tmp.i.layer_colors[0].main}; text-shadow: ${tmp.i.layer_colors[0].main} 0px 0px 10px;">${format(player.i.resources[0])}</h2> ${get_infl_name(0)} (+${format(tmp.i.resource_gain[0], 1)}${0 === 0 || false ? '/s' : ''})` }],
+                    //             "blank",
+                    //             ["clickables", 1],
+                    //         ]
+                    //     ],
+                    //     "blank",
+                    //     ["column", 
+                    //         [
+                    //             ["buyables", 1],
+                    //             ["upgrades", 1]
+                    //         ]
+                    //     ]
+                    // ],
+                    [
+                        ...(() => {
+                            const arr = []
+                            for (let i = 0; i < 5; i++) {
+                                arr.push(
+                                    ["row", 
+                                        [
+                                            ["column", 
+                                                [
+                                                    ["display-text",
+                                                    function() { 
+                                                        if (player.i.highest_layer.lt(i)) { return `` }
+                                                        let eff_layer_num = i === 0
+                                                            ? D(0)
+                                                            : player.i.highest_layer.gte(5)
+                                                                ? player.i.highest_layer.add(i).sub(4)
+                                                                : D(i)
+                                                        let boost_txt = i === 0
+                                                            ? `<br>Boosting points by &times;${format(tmp.i.resource_eff[i], 3)} to 2nd exponent`
+                                                            : i === 1
+                                                                ? `<br>Boosting previous layers by &times;${format(tmp.i.resource_eff[i], 1)}`
+                                                                : `<br>Boosting previous layers by &times;${format(tmp.i.resource_eff[i], 1)}`
+                                                        return `<h2 style="color: ${tmp.i.layer_colors[i].main}; text-shadow: ${tmp.i.layer_colors[i].main} 0px 0px 10px;">${format(player.i.resources[i])}</h2> ${get_infl_name(eff_layer_num)}<br>(+${format(tmp.i.resource_gain[i], 1)}${i === 0 || false ? '/s' : ''})${boost_txt}` }],
+                                                    "blank",
+                                                    ["clickables", [i + 1]],
+                                                ]
+                                            ],
+                                            "blank",
+                                            ["column", 
+                                                [
+                                                    ["buyables", [i + 1]],
+                                                    ["upgrades", [i + 1]]
+                                                ]
+                                            ]
+                                        ]
+                                    ]
+                                )
+                            }
+
+                            console.log(arr)
+                            return arr
+                        })()
+                    ]
+                ]
+            ],
+            unlocked(){
+                return true
+            },
+        },
+    },
+    buyables: (() => {
+        const upgrades = {
+            ...(() => {
+                const obj = {};
+                for (let i = 0; i < 5; i++) {
+                    for (let j = 0; j < 3; j++) {
+                        let id = 11 + (10 * i) + j;
+
+                        obj[id] = {
+                            type: i,
+                            num: j + 1,
+                            layer_num() {
+                                return i === 0 
+                                    ? D(0) 
+                                    : player.i.highest_layer.gte(5)
+                                        ? Decimal.add(player.i.highest_layer, i).sub(4)
+                                        : D(i)
+                            },
+                            get costD() {
+                                const obj = {
+                                    type: 0, exp: 0, 
+                                    main: [
+                                        [D(10),    D(1000), D(1e6)][j],
+                                        [D(2),     D(10),   D(1e3)][j],
+                                        [D(1.075), D(2),    D(10)][j]
+                                    ]
+                                }
+
+                                if (j === 0) {
+                                    obj.main[0] = D(10)
+                                    obj.main[1] = D(2).add(this.layer_num())
+                                    obj.main[2] = D(1.075).add(this.layer_num().mul(0.005))
+                                }
+
+                                if (j === 1) {
+                                    obj.main[0] = D(1000)
+                                    obj.main[1] = D(10).add(this.layer_num().mul(5))
+                                    obj.main[2] = D(2).add(this.layer_num().mul(0.5))
+                                }
+
+                                if (j === 2) {
+                                    obj.main[0] = D(1e6)
+                                    obj.main[1] = D(1e3).mul(this.layer_num().pow_base(10))
+                                    obj.main[2] = D(10).mul(this.layer_num().pow_base(2))
+                                }
+
+                                return obj
+                            },
+                            unlocked() { return tmp.i.total_rewards[i]["buy_" + (j + 1)].gte(1) },
+                            unavail() {
+                                let x = false
+                                return x
+                            },
+                            preEffect(x, override) {
+                                let eff = D(x)
+
+                                let base = [
+                                    i === 0
+                                        ? D(1.625)
+                                        : D(1.5)
+                                    , D(0.1), D(0.01)][j]
+                                if (j === 0) {
+                                    base = base.add(tmp.i.buyables[id + 1].effect)
+                                }
+                                if (j === 1) {
+                                    base = base.add(tmp.i.buyables[id + 1].effect)
+                                }
+
+                                if (j === 0) {
+                                    eff = eff.add(tmp.i.total_effs[i]["buy_1"].max(0))
+                                }
+                                if (j === 1) {
+                                    eff = eff.add(tmp.i.total_effs[i]["buy_2"].max(0))
+                                }
+                                if (j === 2) {
+                                    eff = eff.add(tmp.i.total_effs[i]["buy_3"].max(0))
+                                }
+
+                                if (j === 0) {
+                                    eff = base.pow(eff)
+                                } else {
+                                    eff = base.mul(eff)
+                                }
+
+                                return eff;
+                            },
+                            dispEffect() {
+                                const currEffect = this.effect(player.i.buyables[id])
+                                switch (j) {
+                                    case 0:
+                                        return `Multiply ${get_infl_name(this.layer_num())} by &times;${format(currEffect, 1)}.`
+                                    case 1:
+                                        return `+${format(currEffect, 2)} effect base to ${get_infl_name(this.layer_num())} Buyable 1`
+                                    case 2:
+                                        return `+${format(currEffect, 2)} effect base to ${get_infl_name(this.layer_num())} Buyable 2`
+                                    default:
+                                        throw new Error(`[Layer: i, Type: buyable, ID: ${id}] invalid j value for disp effect!`)
+                                }
+                            },
+                            dispEffBase() {
+                                const currEffect = this.effect(player.i.buyables[id])
+                                const nextEffect = this.effect(player.i.buyables[id].add(1))
+                                switch (j) {
+                                    case 0:
+                                        if (player.i.buyables[id].gte(1e12)) {
+                                            return `Multiply ${get_infl_name(this.layer_num())} by &times;${format(nextEffect.root(player.i.buyables[id]), 1)}.`
+                                        } else {
+                                            return `Multiply ${get_infl_name(this.layer_num())} by &times;${format(nextEffect.div(currEffect), 1)}.`
+                                        }
+                                    case 1:
+                                        if (player.i.buyables[id].gte(1e12)) {
+                                            return `+${format(nextEffect.div(player.i.buyables[id]), 2)} effect base to ${get_infl_name(this.layer_num())} Buyable 1`
+                                        } else {
+                                            return `+${format(nextEffect.sub(currEffect), 2)} effect base to ${get_infl_name(this.layer_num())} Buyable 1`
+                                        }
+                                        case 2:
+                                        if (player.i.buyables[id].gte(1e12)) {
+                                            return `+${format(nextEffect.div(player.i.buyables[id]), 2)} effect base to ${get_infl_name(this.layer_num())} Buyable 2`
+                                        } else {
+                                            return `+${format(nextEffect.sub(currEffect), 2)} effect base to ${get_infl_name(this.layer_num())} Buyable 2`
+                                        }
+                                    default:
+                                        throw new Error(`[Layer: i, Type: buyable, ID: ${id}] invalid j value for disp effect!`)
+                                }
+                            },
+                            scaleModifEffective(x) {
+                                return x
+                            },
+                            scaleModifCost(x) {
+                                return x
+                            },
+                            scaleModifTarEff(x) {
+                                return x
+                            },
+                            scaleModifTarCost(x) {
+                                return x
+                            },
+                            style() {
+                                const obj = {}
+                                obj["background-color"] = this.canAfford()
+                                    ? tmp.i.layer_colors[i].canBuy
+                                    : tmp.i.layer_colors[i].cannotBuy
+                                obj["color"] = tmp.i.layer_colors[i].text
+                                obj["width"] = "160px"
+                                obj["height"] = "160px"
+
+                                return obj
+                            }
+                        }
+                    }
+                }
+                return obj
+            })(),
+        };
+
+        for (const upgrade of Object.values(upgrades)) {
+            upgrade.effect = (x) => {
+                if (upgrade.unavail()) { 
+                    return upgrade.preEffect(D(0), true)
+                }
+                if (Decimal.isNaN(x)) {
+                    throw new Error(`[Layer: i, Type: buyable, ID: ${upgrade.id}] NaN detected as input in upgrade type ${upgrade.type} #${upgrade.num} effect!`)
+                }
+
+                let eff = upgrade.preEffect(D(x), false)
+                if (Decimal.isNaN(x)) {
+                    throw new Error(`[Layer: i, Type: buyable, ID: ${upgrade.id}] NaN detected as effect in upgrade type ${upgrade.type} #${upgrade.num} effect!`)
+                }
+                return eff
+            }
+
+            upgrade.cost = (x) => {
+                if (upgrade.unavail()) { return D(Infinity) }
+
+                let i, j, k;
+                j = x
+                k = upgrade.costD.main
+
+                j = upgrade.scaleModifEffective(j)
+
+                if (upgrade.costD.type === 0) {
+                    i = k[2].pow(j.pow(2)).mul(k[1].pow(j)).mul(k[0]);
+                } else if (upgrade.costD.type === 1) {
+                    i = Decimal.pow(k[1], j.pow(k[2])).mul(k[0]);
+                }
+
+                i = i.layeradd10(upgrade.costD.exp)
+                i = upgrade.scaleModifCost(i)
+                return i.round()
+            }
+
+            upgrade.target = () => {
+                if (upgrade.unavail()) { return D(-1e-12) }
+
+                x = player[upgrade.layer].resources[upgrade.type];
+
+                if (Decimal.lt(x, upgrade.costD.main[0])) { return D(-1e-12) }
+
+                let i, j;
+                i = D(x)
+                j = upgrade.costD.main
+                if (Decimal.isNaN(i)) {
+                    throw new Error(`[Layer: i, Type: buyable, ID: ${upgrade.id}] NaN detected in target resource!`)
+                }
+                i = upgrade.scaleModifTarCost(i)
+
+                if (Decimal.isNaN(i)) {
+                    console.info(`PROBLEM FUNCTION:`)
+                    console.info(upgrade.scaleModifTarCost)
+                    throw new Error(`[Layer: i, Type: buyable, ID: ${upgrade.id}]NaN detected in target of id${upgrade.id} after modifier target cost!`)
+                }
+                i = i.layeradd10(-upgrade.costD.exp)
+
+                if (Decimal.isNaN(i)) {
+                    // it's likely only NaN because the value is too low and the amount of logs would make it NaN
+                    // or something earlier up has caused crap to happen, make it default into a 0 value
+                    console.warn(`[Layer: i, Type: buyable, ID: ${upgrade.id}] NaN detected (set to 0) after layeradd10 in target of id${upgrade.id} before scaling!`)
+                    return D(0)
+                }
+
+                // currency less than base cost, we don't need to do anything except for accounting for possible free levels via cost reduction
+                if (i.lt(j[0])) {
+                    i = D(0)
+                } else {
+                    if (upgrade.costD.type === 0) {
+                        j = upgrade.costD.main.map((x) => Decimal.log10(x));
+                        if (j[2].eq(0)) { 
+                            i = i.log10().sub(j[0]).div(j[1]);
+                        } else {
+                            i = i.log10().sub(j[0]).mul(j[2]).mul(4).add(j[1].pow(2)).sqrt().sub(j[1]).div(j[2]).div(2);
+                        }
+                    } else if (upgrade.costD.type === 1) {
+                        j = upgrade.costD.main
+                        i = i.div(j[0]).log(j[1]).root(j[2]);
+                    }
+                }
+
+                if (Decimal.isNaN(i)) {
+                    // no clue what's happening
+                    console.warn(`[Layer: i, Type: buyable, ID: ${upgrade.id}] NaN detected (set to 0) after layeradd10 in target of id${upgrade.id} after main scaling! (main scaling causing NaN?)`)
+                    return D(0)
+                }
+
+                if (Decimal.isNaN(i)) {
+                    console.warn(`[Layer: i, Type: buyable, ID: ${upgrade.id}] NaN detected (set to 0) after layeradd10 in target of id${upgrade.id} after modifers before scaleModifTarEff! (modifiers causing NaN?)`)
+                    return D(0)
+                }
+
+                i = upgrade.scaleModifTarEff(i)
+
+                if (Decimal.isNaN(i)) {
+                    console.warn(`[Layer: i, Type: buyable, ID: ${upgrade.id}] NaN detected (set to 0) after layeradd10 in target of id${upgrade.id} after scaleModifTarEff! (scaleModifTarEff causing NaN?)`)
+                    return D(0)
+                }
+                return i
+            }
+
+            upgrade.title = () => { 
+                return `${get_infl_name(upgrade.layer_num())} Buyable ${upgrade.num}`
+            },
+
+            upgrade.stupidHack = () => {
+                return shiftDown
+            }
+
+            upgrade.display = () => {
+                // console.log(`%cbuyable id ${upgrade.id} detected ${shiftDown?'yes':'no'} shift`, `color: ${shiftDown?'#00FF00':'#FF0000'}`)
+                let txt;
+                txt = `You have ${format(player[upgrade.layer].buyables[upgrade.id], 0)} ${get_infl_name(upgrade.layer_num())} Buyable ${upgrade.num}.<br>`
+
+                if (upgrade.stupidHack()) {
+                    txt += `Effect Base: `
+                    txt += upgrade.dispEffBase()
+                    txt += `<br>Base Cost Formula: ` 
+                    if (upgrade.costD.exp >= 1) { 
+                        for (let i = 0; i < upgrade.costD.exp; i++) {
+                            txt += `10<sup>` 
+                        }
+                    }
+                    if (upgrade.costD.type === 0) {
+                        txt += `${format(upgrade.costD.main[0])}`
+                        if (upgrade.costD.main[1].gt(1)) {
+                            txt += ` × ${format(upgrade.costD.main[1], 2)}<sup>n</sup>`
+                        }
+                        if (upgrade.costD.main[2].gt(1)) {
+                            txt += ` × ${format(upgrade.costD.main[2], 3)}<sup>n<sup>2</sup></sup>`
+                        }
+                    } else if (upgrade.costD.type === 1) {
+                        txt += `${format(upgrade.costD.main[0])} × ${format(upgrade.costD.main[1], 2)}<sup>n<sup>${format(upgrade.costD.main[2], 3)}</sup></sup>`
+                    }
+                    if (upgrade.costD.exp >= 1) { 
+                        for (let i = 0; i < upgrade.costD.exp; i++) {
+                            txt += `</sup>` 
+                        }
+                    }
+
+                    // let hasExtra = false
+                    // if (upgrade.type === 0 && upgrade.num === 4) {
+                    //     if (!hasExtra) {
+                    //         txt += `<br>`
+                    //     }
+                    //     txt += `<br>Scales exponentially after ${format(100)} purchases.`
+                    // }
+                } else {
+                    txt += `Effect: `
+                    txt += upgrade.dispEffect() 
+                    txt += `<br>Cost: ${format(upgrade.cost())} `
+                    txt += `${get_infl_name(upgrade.layer_num())}`
+                }
+                return txt
+            }
+            upgrade.canAfford = () => {
+                let resource;
+                resource = player[upgrade.layer].resources[upgrade.type];
+
+                return Decimal.gte(resource, upgrade.cost());
+            }
+            upgrade.buy = () => {
+                player[upgrade.layer].resources[upgrade.type] = player[upgrade.layer].resources[upgrade.type].sub(upgrade.cost());
+
+                addBuyables(upgrade.layer, upgrade.id, 1);
+            };
+            upgrade.buyMax = () => {
+                setBuyableAmount(upgrade.layer, upgrade.id, upgrade.target().add(1).floor().max(player[upgrade.layer].buyables[upgrade.id]))
+            }
+        }
+        return upgrades;
+    })(),
+    upgrades: {
+        ...(() => {
+            const obj = {}
+            for (let i = 1; i <= 5; i++) {
+                for (let j = 1; j <= 5; j++) {
+                    obj[(i * 10) + j] = {
+                        layer_num() {
+                            return i === 1
+                                ? D(0)
+                                : player.i.highest_layer.gte(5)
+                                    ? Decimal.add(player.i.highest_layer, i).sub(5)
+                                    : D(i - 1)
+                        },
+                        title() { return `${get_infl_name(this.layer_num())} Upg. #${format(player.i.upgrade_count[i - 1].add(j))}` },
+                        description() {
+                            if (shiftDown) {
+                                return `Idk what to tell you lmao`
+                            }
+                            return player.i.upg_disp[i - 1][j - 1]
+                        },
+                        cost() { 
+                            if (i === 1) {
+                                return get_infl_upg_cost(0, player.i.upgrade_count[0].add(j).sub(1))
+                            } else {
+                                return get_infl_upg_cost(this.layer_num(), player.i.upgrade_count[i - 1].add(j).sub(1))
+                            }
+                        },
+                        unlocked() { return player.i.highest_layer.add(1).gte(i) },
+                        currencyDisplayName() { return get_infl_name(this.layer_num()) },
+                        currencyInternalName() { return i - 1; },
+                        currencyLocation() {
+                            return player.i.resources
+                        },
+                        canAfford() {
+                            if (!player.i.highest_layer.add(1).gte(i)) {
+                                return false
+                            }
+                            if (i === 1) {
+                                return Decimal.gte(player.i.resources[0], this.cost())
+                            } else {
+                                return Decimal.gte(player.i.resources[i - 1], this.cost())
+                            }
+                        },
+                        pay() {
+                            player.i.resources[i - 1] = Decimal.sub(player.i.resources[i - 1], this.cost())
+                            // skip forward if you can do that ig
+                            player.i.upgrade_count[i - 1] = player.i.upgrade_count[i - 1].add(j)
+
+                            reset_upg_descs(i - 1)
+                        },
+                        style() {
+                            const obj = {}
+                            obj["background-color"] = this.canAfford()
+                                ? tmp.i.layer_colors[i - 1].canBuy
+                                : tmp.i.layer_colors[i - 1].cannotBuy
+                            obj["color"] = tmp.i.layer_colors[i - 1].text
+                            obj["width"] = "100px"
+                            obj["min-height"] = "100px"
+                            obj["font-size"] = "9px"
+
+                            return obj
+                        }
+                    }
+                }
+            }
+            return obj;
+        })()
+    },
+    clickables: {
+        ...(() => {
+            const obj = {}
+            for (let i = 0; i < 5; i++) {
+                obj[(i * 10) + 11] = {
+                    title() { return `Reset for ${get_infl_name(this.layer_num().add(1))}` } ,
+                    layer_num() {
+                        return i === 0 
+                            ? D(0) 
+                            : player.i.highest_layer.gte(5)
+                                ? Decimal.add(player.i.highest_layer, i).sub(4)
+                                : D(i)
+                    },
+                    display() {
+                        let txt = `You will gain ${format(tmp.i.resource_gain[i+1])} ${get_infl_name(this.layer_num().add(1))} on reset.`
+                        if (i >= 2) {
+                            txt += `<br><br>You will also unlock auto-generation for ${get_infl_name(this.layer_num().sub(1))}.`
+                        }
+                        if (i >= 2) {
+                            txt += `<br>You will also unlock upgrade and buyable automation for ${get_infl_name(this.layer_num().sub(2))}.`
+                        }
+                        if (i >= 4) {
+                            txt += `<br>You will also boost ${get_infl_name(this.layer_num().sub(2))}'s effect.`
+                        }
+                        txt += `<br><br>Next at ${format(tmp.i.resource_next[i])} ${get_infl_name(this.layer_num())}.`
+                        return txt
+                    },
+                    canClick() {
+                        return tmp.i.resource_gain[i+1].gte(1)
+                    },
+                    onClick() {
+                        if (this.layer_num().eq(player.i.highest_layer)) {
+                            player.i.highest_layer = player.i.highest_layer.add(1)
+                        }
+                        
+                        for (let j = i; j >= 0; j--) {
+                            player.i.resources[j] = D(0)
+                            player.i.upgrade_count[j] = D(0)
+                            player.i.buyables[11 + (j * 10)] = D(0)
+                            player.i.buyables[12 + (j * 10)] = D(0)
+                            player.i.buyables[13 + (j * 10)] = D(0)
+                            tmp.i.resource_gain[j] = D(0)
+                            // no idea how to fix so i'll just stun this for one frame to let tmp to update
+                            player.i.stun = 1
+                        }
+
+                        if (i === 4) {
+                            player.i.resources[i] = tmp.i.resource_gain[i+1]
+                        } else {
+                            player.i.resources[i + 1] = Decimal.add(player.i.resources[i + 1], tmp.i.resource_gain[i+1])
+                        }
+
+                        for (let index = 0; index < 5; index++) {
+                            reset_upg_descs(index)
+                        }
+                    },
+                    unlocked() {
+                        return player.i.highest_layer.gte(i)
+                    },
+                    style() {
+                        const obj = {}
+                        obj["width"] = `200px`
+                        obj["height"] = `150px`
+                        obj["background-color"] = tmp.i.resource_gain[i + 1].gte(1)
+                            ? tmp.i.layer_colors[i + 1].canBuy
+                            : tmp.i.layer_colors[i + 1].cannotBuy
+                        obj["color"] = tmp.i.layer_colors[i + 1].text
+                        return obj
+                    }
+                }
+            }
+            return obj;
+        })()
+    }
+})

@@ -139,6 +139,9 @@ const PET_DATA = {
         activeEffs(lv) {
             let eff = D(lv).sub(1)
             eff = eff.mul(0.005).add(1)
+            if (eff.gte(20)) {
+                eff = eff.div(20).ln().add(1).mul(20)
+            }
             return eff
         },
         activeEffsDesc(eff) {
@@ -198,6 +201,7 @@ const PET_DATA = {
         },
         activeEffs(lv) {
             let eff = D(lv).sub(1)
+            // console.log(`nerfed: ${format(player.l.timeDodecahedronEquipped.max(0).div(20).add(1).ln().add(1).pow(eff.add(0.01).div(10).add(1).ln().mul(100)))}\nunnerfed: ${format(player.l.timeDodecahedronEquipped.max(0).div(20).add(1).ln().add(1).pow(eff.add(0.01).mul(10)))}`)
             eff = player.l.timeDodecahedronEquipped.max(0).div(20).add(1).ln().add(1).pow(eff.add(0.01).div(10).add(1).ln().mul(100))
             return eff
         },
@@ -287,6 +291,7 @@ const PET_DATA = {
             eff = eff.add(tmp.l.petPassiveEffs.pyramid)
             eff = eff.pow_base(1.1)
             if (eff.gte(1e100)) {
+                // console.log(`nerfed: ${format(eff.log10().div(100).ln().add(1).mul(100).pow10())}\nunnerfed: ${format(eff)}`)
                 eff = eff.log10().div(100).ln().add(1).mul(100).pow10()
             }
             return eff
@@ -322,6 +327,7 @@ const PET_DATA = {
             eff = eff.add(tmp.l.petPassiveEffs.cube)
             eff = eff.pow_base(1.01)
             if (eff.gte(100)) {
+                // console.log(`nerfed: ${formatPerc(eff.div(100).ln().add(1).mul(100))}\nunnerfed: ${formatPerc(eff)}`)
                 eff = eff.div(100).ln().add(1).mul(100)
             }
             return eff
@@ -467,16 +473,18 @@ addLayer('l', {
         petsGained: [],
         timeDodecahedronEquipped: D(0),
         bonuses: {
-            // machines 1 and 2 can gain bonuses, machine 3 is unlocked, where every roll, score is:
-            //     score = log2(2^score + YourRoll.ln().pow(3).div(100))
+            // machine 2 can gain bonuses, machine 3 is unlocked, where every roll, score is:
+            //     score = log2(2^score + YourRoll.ln().pow(2).div(100))
             // score multiplies chance of bonus gain by exactly score
-            lucky: D(0), // chance: 5%, luck essence gain multiplied by x, m1 and m2 luck raised by log10(x)
-            alternative: D(0), // chance: 2%, alt. prestige is raised by x, all alt. dims. are multiplied by x
-            goldpet: D(0), // chance: 1%, pet gain is raised log10(x)/10, all equipped pets gain effectiveness over time
+            lucky: D(0), // chance: 2%, luck essence gain multiplied by x, m1 and m2 luck raised by log10(x)
+            alternative: D(0), // chance: 0.5%, alt. prestige is raised by x, all alt. dims. are multiplied by x
+            goldpet: D(0), // chance: 0.2%, pet gain is raised log10(x)/10, all equipped pets gain effectiveness over time
                 // equipped = +goldpet time per second, time.div(10).add(1).log2().mul(0.01).mul(goldpet.add(1).log2()).add(1) times effectiveness
-            rollBoost: D(0), // chance: 0.5%, M1 and M2's roll count is multiplied by x^2, M1 and M2's cooldown are decreased by /1+log10(x) (max /10)
-            replication: D(0) // chance: 0.1%, Pets grow exponentially at x% rate, Roll points grow exponentially at x% rate 
+            rollBoost: D(0), // chance: 0.1%, M1 and M2's roll count is multiplied by x^2, M1 and M2's cooldown are decreased by /1+log10(x) (max /10)
+            replication: D(0) // chance: 0.05%, Pets grow exponentially at x% rate, Roll points grow exponentially at x% rate 
         },
+        bonusesGained: [],
+        bonusPts: D(0),
         goldpetEff: {
             // 2d
             line: D(0),
@@ -529,6 +537,11 @@ addLayer('l', {
             player.l.timeDodecahedronEquipped = player.l.timeDodecahedronEquipped.add(player.globalTS.mul(diff))
         }
 
+        for (let i in player.l.petEquipped) {
+            let index = player.l.petEquipped[i]
+            player.l.goldpetEff[index] = player.l.goldpetEff[index].add(player.l.bonuses.goldpet.mul(diff).mul(player.globalTS))
+        }
+
         player.l.timeInL = player.l.timeInL.add(player.globalTS.mul(diff))
 
         player.l.cooldownRand = player.l.cooldownRand.sub(player.globalTS.mul(diff)).max(0)
@@ -536,6 +549,9 @@ addLayer('l', {
 
         player.l.cooldownRand2 = player.l.cooldownRand2.sub(player.globalTS.mul(diff)).max(0)
         player.l.maxRand2 = Decimal.max(player.l.maxRand2, player.l.lastRand2)
+
+        player.l.cooldownRand3 = player.l.cooldownRand3.sub(player.globalTS.mul(diff)).max(0)
+        player.l.maxRand3 = Decimal.max(player.l.maxRand3, player.l.lastRand3)
 
         if (hasUpgrade('l', 15)) {
             // goes backwards because higher dims need to be prioritized
@@ -546,8 +562,12 @@ addLayer('l', {
                 )
             }
 
-            player.l.energy = player.l.energy.add(tmp.l.energyPS.mul(diff))
-            player.l.totalEnergy = player.l.totalEnergy.add(tmp.l.energyPS.mul(diff))
+            player.l.energy = player.l.energy.add(tmp.l.energyPS.mul(player.globalTS).mul(diff))
+            player.l.totalEnergy = player.l.totalEnergy.add(tmp.l.energyPS.mul(player.globalTS).mul(diff))
+        }
+
+        if (hasUpgrade('l', 46)) {
+            player.l.bonusPts = player.l.bonusPts.add(tmp.l.bonusPtsGain.mul(player.globalTS).mul(diff))
         }
 
         if (hasUpgrade('l', 16)) {
@@ -555,8 +575,12 @@ addLayer('l', {
             player.l.rollPointGen = player.l.rollPointGen.add(gen2.mul(diff))
         }
 
-        let gen = player.l.rollPointGen.mul(player.globalTS)
-        player.l.rollPoints = player.l.rollPoints.add(gen.mul(diff))
+        let gen = player.l.rollPointGen
+        player.l.rollPoints = player.l.rollPoints.add(gen.mul(player.globalTS).mul(diff))
+
+        if (player.l.bonuses.replication.gt(0)) {
+            player.l.rollPoints = player.l.rollPoints.mul(gen.max(10).log10().mul(player.l.bonuses.replication.div(1000)).mul(diff).mul(player.globalTS).pow10())
+        }
 
         if (hasUpgrade('q', 14)) {
             for (let i = 0; i < 8; i++) {
@@ -600,6 +624,8 @@ addLayer('l', {
             ? D(0) 
             : player.points.log10().div(9e15).log(1000).add(1).pow(2)
 
+        i = i.mul(player.l.bonuses.lucky.add(1))
+
         if (!challengeCompletions('a', 13).gte(1)) {
             i = i.sub(player.l.total)
         }
@@ -611,6 +637,8 @@ addLayer('l', {
         if (!challengeCompletions('a', 13).gte(1)) {
             i = i.add(player.l.total)
         }
+
+        i = i.div(player.l.bonuses.lucky.add(1))
 
         i = i.add(1).root(2).sub(1).pow_base(1000).mul(9e15).pow10()
         return i
@@ -655,6 +683,12 @@ addLayer('l', {
         if (hasUpgrade('l', 44)) {
             i = i.mul(upgradeEffect('l', 44).m2)
         }
+        i = i.mul(tmp.l.buyables[53].effect)
+        arr.push(i)
+        
+        // bonus roll for index 2
+        i = D(1)
+        i = i.mul(tmp.l.buyables[53].effect)
         arr.push(i)
 
         return arr
@@ -697,6 +731,8 @@ addLayer('l', {
         if (challengeCompletions('a', 14).gte(1)) {
             i = i.mul(tmp.a.challenges[14].rewardEffect)
         }
+        i = i.mul(player.l.bonuses.lucky.max(0).add(1).log10().add(1))
+        i = i.mul(tmp.l.buyables[52].effect)
         arr.push(i)
         
         // booster roll for index 1
@@ -708,6 +744,13 @@ addLayer('l', {
         if (hasUpgrade('l', 45)) {
             i = i.mul(upgradeEffect('l', 45))
         }
+        i = i.mul(player.l.bonuses.lucky.max(0).add(1).log10().add(1))
+        i = i.mul(tmp.l.buyables[52].effect)
+        arr.push(i)
+        
+        // bonus roll for index 2
+        i = D(1)
+        i = i.mul(tmp.l.buyables[52].effect)
         arr.push(i)
 
         return arr
@@ -794,7 +837,10 @@ addLayer('l', {
         const obj = {}
         for (let pet in player.l.pets) {
             if (PET_DATA[pet] != undefined) {
-                obj[pet] = PET_DATA[pet].passiveEffs(tmp.l.petLevels[pet].floor())
+                let lv = tmp.l.petLevels[pet].floor()
+                lv = lv.mul(player.l.bonuses.goldpet.max(0).add(1).log2().mul(0.01).mul(player.l.goldpetEff[pet].max(1).log2()).add(1))
+
+                obj[pet] = PET_DATA[pet].passiveEffs(lv)
             } else {
                 obj[pet] = 1
             }
@@ -805,7 +851,10 @@ addLayer('l', {
         const obj = {}
         for (let pet in player.l.pets) {
             if (PET_DATA[pet] != undefined) {
-                obj[pet] = PET_DATA[pet].activeEffs(tmp.l.petLevels[pet].floor())
+                let lv = tmp.l.petLevels[pet].floor()
+                lv = lv.mul(player.l.bonuses.goldpet.max(0).add(1).log2().mul(0.01).mul(player.l.goldpetEff[pet].max(1).log2()).add(1))
+
+                obj[pet] = PET_DATA[pet].activeEffs(lv)
             } else {
                 obj[pet] = 1
             }
@@ -872,6 +921,7 @@ addLayer('l', {
     },
     bonusPtsGain() {
         let gain = tmp.l.bonusScore.sub(1)
+        gain = gain.mul(tmp.l.buyables[51].effect)
         return gain
     },
     upgrades: {
@@ -890,6 +940,10 @@ addLayer('l', {
                 return ret;
             },
             effectDisplay() { return `^${format(this.effect(), 3)}` }, 
+            tooltip() { return shiftDown 
+                ? `Effect Formula:<br><span style="font-size: 11px;">1 + 0.05log<sub>10</sub>(Best Roll)</span>` 
+                : undefined
+            }
         },
         12: {
             title: "Yay, gambling?",
@@ -925,6 +979,10 @@ addLayer('l', {
                 return ret;
             },
             effectDisplay() { return `^${format(this.effect().luck, 3)} to luck, &times;${format(this.effect().clicks, 2)} to clicks` }, 
+            tooltip() { return shiftDown 
+                ? `Effect Formula:<br><span style="font-size: 11px;">Luck: +^0.005 per OoM of PB5 clicks<br>Clicks: log<sub>10</sub>(Best Roll)<sup>5/3</sup></span>` 
+                : undefined
+            }
         },
         14: {
             title: "\"...you stupid beach!\"",
@@ -940,7 +998,11 @@ addLayer('l', {
                 let ret = player.l.total.mul(0.05)
                 return ret;
             },
-            effectDisplay() { return `+${format(this.effect(), 2)}` }, 
+            effectDisplay() { return `+${format(this.effect(), 2)}` },
+            tooltip() { return shiftDown 
+                ? `Effect Formula:<br><span style="font-size: 11px;">0.05 * Luck Essence</span>` 
+                : undefined
+            }
         },
         15: {
             title: "Too many",
@@ -1028,7 +1090,11 @@ addLayer('l', {
                 let ret = player.l.maxRand.div(1e9).max(1).log10().root(3).pow10()
                 return ret;
             },
-            effectDisplay() { return `&times;${format(this.effect(), 1)}` }, 
+            effectDisplay() { return `&times;${format(this.effect(), 1)}` },
+            tooltip() { return shiftDown 
+                ? `Effect Formula:<br><span style="font-size: 11px;">dilate(Best Roll / ${format(1e9)}, 1/3)</span>` 
+                : undefined
+            }
         },
         25: {
             title: "Free Level Acceleration",
@@ -1114,6 +1180,10 @@ addLayer('l', {
                 return ret;
             },
             effectDisplay() { return `&times;${format(this.effect().m1)} to M1, &times;${format(this.effect().m2, 2)} to M2` }, 
+            tooltip() { return shiftDown 
+                ? `Effect Formula:<br><span style="font-size: 10px;">Machine 1: 10^(1 + log<sub>5</sub>(log<sub>10</sub>(Best M1 Roll)))<sup>2</sup><br>Machine 2: (1 + log<sub>10</sub>(Best M2 Roll))<sup>2</sup></span>` 
+                : undefined
+            }
         },
         36: {
             title: "You Are The House",
@@ -1129,7 +1199,11 @@ addLayer('l', {
                 let ret = tmp.l.effect.root(2)
                 return ret;
             },
-            effectDisplay() { return `^${format(this.effect(), 2)}` }, 
+            effectDisplay() { return `^${format(this.effect(), 2)}` },
+            tooltip() { return shiftDown 
+                ? `Effect Formula:<br><span style="font-size: 11px;">Luck Essence<sup>0.5</sup></span>` 
+                : undefined
+            }
         },
         41: {
             title: "Kept with the Times",
@@ -1171,6 +1245,10 @@ addLayer('l', {
                 return ret;
             },
             effectDisplay() { return `^${format(this.effect().luck, 3)} M1 luck, &times;${format(this.effect().pet, 2)} pet gain` }, 
+            tooltip() { return shiftDown 
+                ? `Effect Formula:<br><span style="font-size: 11px;">Luck: 1 + 0.1 ln(Total M1 Rolls / 1,000)<br> Pet Gain: 10<sup>Total M1 Rolls<sup>0.25</sup></sup></span>` 
+                : undefined
+            }
         },
         44: {
             title: "Extended Bonuses",
@@ -1190,6 +1268,10 @@ addLayer('l', {
                 return ret;
             },
             effectDisplay() { return `&times;${format(this.effect().m1, 3)} M1 luck, &times;${format(this.effect().m2, 2)} M2 luck` }, 
+            tooltip() { return shiftDown 
+                ? `Effect Formula:<br><span style="font-size: 11px;">M1 Luck: dilate(Best M2 Roll, 1.25)<br>M2 Luck: log<sub>10</sub>(log<sub>10</sub>((Best M1 Roll))<sup>1.5</sup></span>` 
+                : undefined
+            }
         },
         45: {
             title: "Super VIP",
@@ -1205,11 +1287,15 @@ addLayer('l', {
                 let ret = player.l.totalRolls2.div(20).add(1).ln().div(10).add(1)
                 return ret;
             },
-            effectDisplay() { return `^${format(this.effect(), 3)}` }, 
+            effectDisplay() { return `^${format(this.effect(), 3)}` },
+            tooltip() { return shiftDown 
+                ? `Effect Formula:<br><span style="font-size: 11px;">1 + 0.1 ln(Total M2 Rolls / 20)</span>` 
+                : undefined
+            }
         },
         46: {
             title: "Machine Improvements",
-            description: "[unimp.] Both Machines now give a chance for bonuses, which can increase best roll, alt. dimensions, etc.",
+            description: "Both Machines now give a chance for bonuses, which can increase best roll, alt. dimensions, etc.",
             cost: new Decimal('ee24'),
             unlocked() { return hasMilestone('r', 4) },
             currencyInternalName: 'rollPoints',
@@ -1766,6 +1852,141 @@ addLayer('l', {
                     return x
                 },
             },
+            51: {
+                type: 2,
+                num: 1,
+                costD: {type: 0, exp: 0, main: [D(100), D(1.15), D(1)]},
+                unlocked() { return hasUpgrade('l', 46) },
+                unavail() {
+                    let x = false
+                    return x
+                },
+                preEffect(x, override) {
+                    let eff = D(x)
+
+                    if (!override) {
+
+                    }
+
+                    eff = eff.mul(1).add(1)
+                    return eff;
+                },
+                dispEffect() {
+                    const currEffect = this.effect(player.l.buyables[51])
+                    return `Multiply bonus point gain by &times;${format(currEffect, 2)}.`
+                },
+                dispEffBase() {
+                    const currEffect = this.effect(player.l.buyables[51])
+                    const nextEffect = this.effect(player.l.buyables[51].add(1))
+                    if (player.l.buyables[51].gte(1e12)) {
+                        return `Multiply bonus point gain by +&times;${format(nextEffect.div(player.l.buyables[51]), 2)}.` 
+                    } else {
+                        return `Multiply bonus point gain by +&times;${format(nextEffect.sub(currEffect), 2)}.` 
+                    }
+                },
+                scaleModifEffective(x) {
+                    return x
+                },
+                scaleModifCost(x) {
+                    return x
+                },
+                scaleModifTarEff(x) {
+                    return x
+                },
+                scaleModifTarCost(x) {
+                    return x
+                },
+            },
+            52: {
+                type: 2,
+                num: 2,
+                costD: {type: 0, exp: 0, main: [D(10000), D(10), D(1)]},
+                unlocked() { return hasUpgrade('l', 46) },
+                unavail() {
+                    let x = false
+                    return x
+                },
+                preEffect(x, override) {
+                    let eff = D(x)
+
+                    if (!override) {
+
+                    }
+
+                    eff = eff.mul(0.1).add(1)
+                    return eff;
+                },
+                dispEffect() {
+                    const currEffect = this.effect(player.l.buyables[52])
+                    return `Raise M1-3 luck by ^${format(currEffect, 2)}.`
+                },
+                dispEffBase() {
+                    const currEffect = this.effect(player.l.buyables[52])
+                    const nextEffect = this.effect(player.l.buyables[52].add(1))
+                    if (player.l.buyables[52].gte(1e12)) {
+                        return `Raise M1-3 luck by +^${format(nextEffect.div(player.l.buyables[52]), 2)}.` 
+                    } else {
+                        return `Raise M1-3 luck by +^${format(nextEffect.sub(currEffect), 2)}.` 
+                    }
+                },
+                scaleModifEffective(x) {
+                    return x
+                },
+                scaleModifCost(x) {
+                    return x
+                },
+                scaleModifTarEff(x) {
+                    return x
+                },
+                scaleModifTarCost(x) {
+                    return x
+                },
+            },
+            53: {
+                type: 2,
+                num: 3,
+                costD: {type: 0, exp: 0, main: [D(1e7), D(10), D(1)]},
+                unlocked() { return hasUpgrade('l', 46) },
+                unavail() {
+                    let x = false
+                    return x
+                },
+                preEffect(x, override) {
+                    let eff = D(x)
+
+                    if (!override) {
+
+                    }
+
+                    eff = tmp.l.bonusScore.max(1).log10().add(1).pow(eff.sqrt())
+                    return eff;
+                },
+                dispEffect() {
+                    const currEffect = this.effect(player.l.buyables[53])
+                    return `Bonus Score boosts M2-3 luck by &times;${format(currEffect, 2)}.`
+                },
+                dispEffBase() {
+                    const currEffect = this.effect(player.l.buyables[53])
+                    const nextEffect = this.effect(player.l.buyables[53].add(1))
+                    if (player.l.buyables[53].gte(1e12)) {
+                        return `Bonus Score boosts M2-3 luck by &times;${format(nextEffect.root(player.l.buyables[53]), 2)}.` 
+                    } else {
+                        return `Bonus Score boosts M2-3 luck by &times;${format(nextEffect.div(currEffect), 2)}.` 
+                    }
+                },
+                scaleModifEffective(x) {
+                    return x
+                },
+                scaleModifCost(x) {
+                    return x
+                },
+                scaleModifTarEff(x) {
+                    return x
+                },
+                scaleModifTarCost(x) {
+                    return x
+                },
+            },
         };
 
         // ! NOTE!! 'l' doesn't work in the custom buyable script TwT
@@ -1899,6 +2120,9 @@ addLayer('l', {
                 if (upgrade.type === 1) {
                     return `Luck Buyable ${upgrade.num}`
                 }
+                if (upgrade.type === 2) {
+                    return `Bonus Buyable ${upgrade.num}`
+                }
             },
 
             upgrade.stupidHack = () => {
@@ -1913,6 +2137,9 @@ addLayer('l', {
                 }
                 if (upgrade.type === 1) {
                     txt = `You have ${format(player[upgrade.layer].buyables[upgrade.id], 0)} Luck Buyable ${upgrade.num}.<br>`
+                }
+                if (upgrade.type === 2) {
+                    txt = `You have ${format(player[upgrade.layer].buyables[upgrade.id], 0)} Bonus Buyable ${upgrade.num}.<br>`
                 }
 
                 if (upgrade.stupidHack()) {
@@ -1962,6 +2189,9 @@ addLayer('l', {
                     if (upgrade.type === 1) {
                         txt += `Roll Points`
                     }
+                    if (upgrade.type === 2) {
+                        txt += `Bonus Points`
+                    }
                 }
                 return txt
             }
@@ -1977,6 +2207,9 @@ addLayer('l', {
                 if (upgrade.type === 1) {
                     resource = player[upgrade.layer].rollPoints;
                 }
+                if (upgrade.type === 2) {
+                    resource = player[upgrade.layer].bonusPts;
+                }
 
                 return resource.gte(upgrade.cost());
             }
@@ -1990,6 +2223,9 @@ addLayer('l', {
                 }
                 if (upgrade.type === 1) {
                     player[upgrade.layer].rollPoints = player[upgrade.layer].rollPoints.sub(upgrade.cost());
+                }
+                if (upgrade.type === 2) {
+                    player[upgrade.layer].bonusPts = player[upgrade.layer].bonusPts.sub(upgrade.cost());
                 }
 
                 addBuyables(upgrade.layer, upgrade.id, 1);
@@ -2039,6 +2275,22 @@ addLayer('l', {
             title: "Test your luck.",
             display() {
                 let txt = ""
+                if (player.l.maxRand.gte('ee18')) {
+                    txt += `(${format(player.l.cooldownRand.max(0), 1)}s / ${format(player.l.bonuses.rollBoost.max(0).add(1).log10().add(1).recip(), 1)}s)<br>`
+                    txt += `You have rolled ${format(player.l.totalRolls)} times.<br>`
+                    txt += `Last is ${format(player.l.lastRand, 1)}. (1/${format(player.l.lastRand.root(tmp.l.luckPow[0]).div(tmp.l.luckMult[0]), 1)})<br>`
+                    txt += `Best is ${format(player.l.maxRand, 1)}. (1/${format(player.l.maxRand.root(tmp.l.luckPow[0]).div(tmp.l.luckMult[0]), 1)})`
+
+                    if (player.l.petsGained.length > 0) {
+                        txt += `<br>`
+                        txt += `<br><span style="color: #000000">+${format(player.l.petsGained[0].gain)} to all pets</span>`
+                        if (player.l.bonuses.replication.gt(0)) {
+                            txt += `<br><span style="color: #000000">&times;${format(Decimal.max(player.l.petsGained[0].gain, 10).log10().mul(player.l.bonuses.replication.div(1000)).pow10())} to all pets</span>`
+                        }
+                    }
+
+                    return txt
+                }
                 if (player.l.cooldownRand.gt(0)) {
                     txt += `You are on cooldown for ${format(player.l.cooldownRand, 1)}s!<br>`
                 }
@@ -2063,12 +2315,12 @@ addLayer('l', {
                 }
                 player.r.valid[5] = false
 
-                player.l.cooldownRand = D(1)
+                player.l.cooldownRand = D(player.l.bonuses.rollBoost.max(0).add(1).log10().add(1).recip())
                 player.l.lastRand = tmp.l.rollLol(0)
                 player.l.rollPointGen = player.l.rollPointGen.add(tmp.l.rollPointGain)
-                player.l.totalRolls = player.l.totalRolls.add(1)
+                player.l.totalRolls = player.l.totalRolls.add(player.l.bonuses.rollBoost.add(1).pow(2))
 
-                if (hasUpgrade('l', 13)) {
+                if (hasUpgrade('l', 13) && player.p.buyable5Clicks.lte('ee9')) {
                     let loss = player.p.buyable5Clicks.max(1e12).mul(0.1)
                     player.p.buyable5Clicks = player.p.buyable5Clicks.sub(loss)
                 }
@@ -2091,6 +2343,7 @@ addLayer('l', {
                             if (player.l.petEquipped.includes('dodecahedron')) {
                                 gain = gain.mul(tmp.l.petActiveEffs.dodecahedron)
                             }
+                            gain = gain.pow(player.l.bonuses.goldpet.max(0).add(1).log10().div(10).add(1))
     
                             // petLuck multiplier 
                             // 0.5 for 0.5 chance = 1, 
@@ -2103,9 +2356,15 @@ addLayer('l', {
                             if (challengeCompletions('a', 16).gte(1)) {
                                 gain = gain.pow(tmp.a.challenges[16].rewardEffect.pet)
                             }
+
+                            
                             
                             // console.log(`pet: ${pet} - petLuck: ${format(petLuck, 4)} - base chance: ${format(PET_DATA[pet].chance, 4)} - gain: ${format(Decimal.log(petLuck, PET_DATA[pet].chance).floor(), 2)}`)
                             let currXP = player.l.pets[pet].add(gain);
+                            if (player.l.bonuses.replication.gt(0)) {
+                                currXP = currXP.mul(gain.max(10).log10().mul(player.l.bonuses.replication.div(1000)).pow10())
+                            }
+                            
                             if (tmp.l.petLevels[pet].gte(2)) {
                                 currXP = currXP.sub(PET_FORMULAE.level_to_xp(pet, tmp.l.petLevels[pet].floor()));
                             }
@@ -2122,7 +2381,10 @@ addLayer('l', {
                                 player.l.petsGained.push({ petType: pet, pet: `${PET_DATA[pet].name}${gain.gt(1) ? 's' : ''}. (${format(currXP.div(nextXP).mul(100).mul(10).round().div(10), 1)}%, +${format(gain.div(nextXP).mul(100).mul(10).round().div(10), 1)}%)`, gain: gain })
                             }
     
-                            player.l.pets[pet] = Decimal.add(player.l.pets[pet], gain)
+                            player.l.pets[pet] = player.l.pets[pet].add(gain)
+                            if (player.l.bonuses.replication.gt(0)) {
+                                player.l.pets[pet] = player.l.pets[pet].mul(gain.max(10).log10().mul(player.l.bonuses.replication.div(1000)).pow10())
+                            }
                         }
                     }
                 }
@@ -2144,6 +2406,13 @@ addLayer('l', {
                 txt += `Your last roll is ${format(player.l.lastRand2, 1)}. (1/${format(player.l.lastRand2.root(tmp.l.luckPow[1]).div(tmp.l.luckMult[1]), 1)})<br>`
                 txt += `Your best roll is ${format(player.l.maxRand2, 1)}. (1/${format(player.l.maxRand2.root(tmp.l.luckPow[1]).div(tmp.l.luckMult[1]), 1)})<br><br>`
                 txt += `Your total score is boosting Luck and Pet gain by &times;${format(player.l.totalScore2, 1)}.`
+
+                if (player.l.bonusesGained.length > 0) {
+                    txt += `<br>`
+                }
+                for (let i = 0; i < player.l.bonusesGained.length; i++) {
+                    txt += `<br>${player.l.bonusesGained[i]}</span>`
+                }
                 return txt
             },
             canClick() {
@@ -2155,10 +2424,25 @@ addLayer('l', {
                 }
                 player.r.valid[5] = false
 
-                player.l.cooldownRand2 = D(1)
+                player.l.cooldownRand2 = D(player.l.bonuses.rollBoost.max(0).add(1).log10().add(1).recip())
                 player.l.lastRand2 = tmp.l.rollLol(1)
                 player.l.totalScore2 = player.l.totalScore2.add(player.l.lastRand2)
-                player.l.totalRolls2 = player.l.totalRolls2.add(1)
+                player.l.totalRolls2 = player.l.totalRolls2.add(player.l.bonuses.rollBoost.add(1).pow(2))
+
+                player.l.bonusesGained = []
+                if (hasUpgrade('l', 46)) {
+                    let thresholds = [0.02, 0.005, 0.002, 0.001, 0.0005]
+                    let vars = ["lucky", "alternative", "goldpet", "rollBoost", "replication"]
+                    let names = ["Lucky", "Alternative", "Golden Pet", "Roll Boost", "Replication"]
+                    thresholds = thresholds.map((val) => { return player.l.totalScore3.mul(val).min(1) })
+
+                    for (let i = 0; i < thresholds.length; i++) {
+                        if (thresholds[i].gt(Math.random())) {
+                            player.l.bonuses[vars[i]] = Decimal.add(player.l.bonuses[vars[i]], 1)
+                            player.l.bonusesGained.push(`You have gained a(n) ${names[i]} Bonus!`)
+                        }
+                    }
+                }
             },
             style: {
                 "min-width": "225px",
@@ -2167,6 +2451,42 @@ addLayer('l', {
             },
             unlocked() {
                 return hasUpgrade('l', 33)
+            }
+        },
+        13: {
+            title: "Test your luck yet again.",
+            display() {
+                let txt = ""
+                if (player.l.cooldownRand3.gt(0)) {
+                    txt += `You are on cooldown for ${format(player.l.cooldownRand3, 1)}s!<br>`
+                }
+                txt += `You have rolled ${format(player.l.totalRolls3)} times.<br>`
+                txt += `Your last roll is ${format(player.l.lastRand3, 1)}. (1/${format(player.l.lastRand3.root(tmp.l.luckPow[2]).div(tmp.l.luckMult[2]), 1)})<br>`
+                txt += `Your best roll is ${format(player.l.maxRand3, 1)}. (1/${format(player.l.maxRand3.root(tmp.l.luckPow[2]).div(tmp.l.luckMult[2]), 1)})<br><br>`
+                txt += `Your total score at a reduced rate is boosting bonus chances by &times;${format(player.l.totalScore3, 3)}.`
+                return txt
+            },
+            canClick() {
+                return player.l.cooldownRand3.lte(0) && player.l.best.gt(0)
+            },
+            onClick() {
+                if (player.r.safeguards[5]) {
+                    return
+                }
+                player.r.valid[5] = false
+
+                player.l.cooldownRand3 = D(1)
+                player.l.lastRand3 = tmp.l.rollLol(2)
+                player.l.totalScore3 = Decimal.pow(2, player.l.totalScore3).add(player.l.lastRand3.ln().pow(2).div(100)).log(2)
+                player.l.totalRolls3 = player.l.totalRolls3.add(1)
+            },
+            style: {
+                "min-width": "225px",
+                "min-height": "150px",
+                "margin": "5px",
+            },
+            unlocked() {
+                return hasUpgrade('l', 46)
             }
         },
         ...(() => {
@@ -2272,6 +2592,10 @@ addLayer('l', {
                                         function() { return tmp.l.petUnlocked[pet]
                                                 ? `(Passive) ${tmp.l.petPassiveEffDesc[pet]}`
                                                 : '' }],
+                                        ["display-text",
+                                        function() { return tmp.l.petUnlocked[pet] && player.l.bonuses.goldpet.gt(0)
+                                                ? `<span style="color: #dfc080; font-size: 12px;">Golden Pet Bonus: ${format(player.l.goldpetEff[pet])}s, +${format(player.l.bonuses.goldpet.max(0).add(1).log2().mul(0.01).mul(player.l.goldpetEff[pet].max(1).log2()).mul(100), 2)}% effectiveness</span>`
+                                                : '' }],
                                     ]]
                                 ]
                             ]
@@ -2289,39 +2613,51 @@ addLayer('l', {
                 "main-display",
                 ["prestige-button", ""],
                 "blank",
-/*
-            lucky: D(0), // chance: 5%, luck essence gain multiplied by x, m1 and m2 luck raised by log10(x)
-            alternative: D(0), // chance: 2%, alt. prestige is raised by x, all alt. dims. are multiplied by x
-            goldpet: D(0), // chance: 1%, pet gain is raised log10(x)/10, all equipped pets gain effectiveness over time
-                // equipped = +goldpegoldpet time per second, time.div(10).add(1).log2().mul(0.01).mul(goldpet.add(1).log2()).add(1) times effectiveness
-            rollBoost: D(0), // chance: 0.5%, M1 and M2's roll count is multiplied by x^2, M1 and M2's cooldown are decreased by /1+log10(x) (max /10)
-            replication: D(0) // chance: 0.1%, Pets grow exponentially at x% rate, Roll points grow exponentially at x% rate 
-            */
                 ["display-text",
-                function() { return `Bonuses are gained at random from machines 1 and 2.` }],
+                function() { return `Bonuses are gained at random from machine 2. These do not reset on rebirth-level!` }],
                 "blank",
                 ["display-text",
-                function() { return `Lucky Bonus (${format(player.l.totalScore3.mul(0.05).min(1).mul(100), 1)}%) &times;<h2 style="color: #FFFF00; font-size: 26px; text-shadow: #FFFF00 0px 0px 10px;">${format(player.l.bonuses.lucky)}</h2>.
-                <br>Luck essence gain is multiplied by &times;${format(player.l.bonuses.lucky.add(1))}. M1-2 luck is raised by ^${format(player.l.bonuses.lucky.max(0).add(1).log10().add(1), 3)}.` }],
+                function() { return player.l.bonuses.lucky.gt(0)
+                    ? `Lucky Bonus (${format(player.l.totalScore3.mul(0.02).min(1).mul(100), 1)}%) &times;<h2 style="color: #FFFF00; font-size: 26px; text-shadow: #FFFF00 0px 0px 10px;">${format(player.l.bonuses.lucky)}</h2>.
+                    <br>Luck essence gain is multiplied by &times;${format(player.l.bonuses.lucky.add(1))}. M1-2 luck is raised by ^${format(player.l.bonuses.lucky.max(0).add(1).log10().add(1), 3)}.`
+                    : `??? Bonus (${format(player.l.totalScore3.mul(0.02).min(1).mul(100), 1)}%)` 
+                }],
                 "blank",
                 ["display-text",
-                function() { return `Alternative Bonus (${format(player.l.totalScore3.mul(0.02).min(1).mul(100), 1)}%) &times;<h2 style="color: #FFFF00; font-size: 26px; text-shadow: #FFFF00 0px 0px 10px;">${format(player.l.bonuses.alternative)}</h2>.
-                <br>Alt. Prestige gain is raised by ^${format(player.l.bonuses.alternative.add(1))}. All Alt. Dimensions are multiplied by &times;${format(player.l.bonuses.alternative)}.` }],
+                function() { return player.l.bonuses.alternative.gt(0)
+                    ? `Alternative Bonus (${format(player.l.totalScore3.mul(0.005).min(1).mul(100), 1)}%) &times;<h2 style="color: #FFFF00; font-size: 26px; text-shadow: #FFFF00 0px 0px 10px;">${format(player.l.bonuses.alternative)}</h2>.
+                    <br>Alt. Prestige gain is raised by ^${format(player.l.bonuses.alternative.add(1))}. All Alt. Dimensions are multiplied by &times;${format(player.l.bonuses.alternative.pow_base(2))}.` 
+                    : `??? Bonus (${format(player.l.totalScore3.mul(0.005).min(1).mul(100), 1)}%)`
+                }],
                 "blank",
                 ["display-text",
-                function() { return `Golden Pet Bonus (${format(player.l.totalScore3.mul(0.01).min(1).mul(100), 1)}%) &times;<h2 style="color: #FFFF00; font-size: 26px; text-shadow: #FFFF00 0px 0px 10px;">${format(player.l.bonuses.goldpet)}</h2>.
-                <br>Pet gain is raised to the ^${format(player.l.bonuses.goldpet.max(0).add(1).log10().div(10).add(1), 3)}. All equipped pets gain effectivenss over time. (&times;${format(player.l.bonuses.goldpet)} time, double time = +${format(player.l.bonuses.goldpet.max(0).add(1).log2())}% effectiveness)` }],
+                function() { return player.l.bonuses.goldpet.gt(0)
+                    ? `Golden Pet Bonus (${format(player.l.totalScore3.mul(0.002).min(1).mul(100), 1)}%) &times;<h2 style="color: #FFFF00; font-size: 26px; text-shadow: #FFFF00 0px 0px 10px;">${format(player.l.bonuses.goldpet)}</h2>.
+                    <br>Pet gain is raised to the ^${format(player.l.bonuses.goldpet.max(0).add(1).log10().div(10).add(1), 3)}. All equipped pets gain effectiveness over time. (&times;${format(player.l.bonuses.goldpet)} time, double time = +${format(player.l.bonuses.goldpet.max(0).add(1).log2())}% effectiveness)` 
+                    : `??? Bonus (${format(player.l.totalScore3.mul(0.002).min(1).mul(100), 1)}%)`
+                }],
                 "blank",
                 ["display-text",
-                function() { return `Roll Boost Bonus (${format(player.l.totalScore3.mul(0.005).min(1).mul(100), 1)}%) &times;<h2 style="color: #FFFF00; font-size: 26px; text-shadow: #FFFF00 0px 0px 10px;">${format(player.l.bonuses.rollBoost)}</h2>.
-                <br>M1-2's roll count is multiplied by &times;${format(player.l.bonuses.rollBoost.add(1).pow(2))}, M1-2's cooldown is decreased by /${format(player.l.bonuses.rollBoost.max(0).add(1).log10().add(1), 2)}.` }],
+                function() { return player.l.bonuses.rollBoost.gt(0)
+                    ? `Roll Boost Bonus (${format(player.l.totalScore3.mul(0.001).min(1).mul(100), 1)}%) &times;<h2 style="color: #FFFF00; font-size: 26px; text-shadow: #FFFF00 0px 0px 10px;">${format(player.l.bonuses.rollBoost)}</h2>.
+                    <br>M1-2's roll count is multiplied by &times;${format(player.l.bonuses.rollBoost.add(1).pow(2))}, M1-2's cooldown is decreased by /${format(player.l.bonuses.rollBoost.max(0).add(1).log10().add(1), 2)}.` 
+                    : `??? Bonus (${format(player.l.totalScore3.mul(0.001).min(1).mul(100), 1)}%)`
+                }],
                 "blank",
                 ["display-text",
-                function() { return `Replication Bonus (${format(player.l.totalScore3.mul(0.001).min(1).mul(100), 1)}%) &times;<h2 style="color: #FFFF00; font-size: 26px; text-shadow: #FFFF00 0px 0px 10px;">${format(player.l.bonuses.replication)}</h2>.
-                <br>Pets grow exponentially at a ${format(player.l.bonuses.replication)}% rate. Roll Points grow exponentially at a ${format(player.l.bonuses.replication)}% rate.` }],
+                function() { return player.l.bonuses.replication.gt(0)
+                    ? `Replication Bonus (${format(player.l.totalScore3.mul(0.0005).min(1).mul(100), 1)}%) &times;<h2 style="color: #FFFF00; font-size: 26px; text-shadow: #FFFF00 0px 0px 10px;">${format(player.l.bonuses.replication)}</h2>.
+                    <br>Pets grow exponentially at a ${format(player.l.bonuses.replication.mul(0.1), 1)}% rate. Roll Points grow exponentially at a ${format(player.l.bonuses.replication)}% rate.` 
+                    : `??? Bonus (${format(player.l.totalScore3.mul(0.0005).min(1).mul(100), 1)}%)`
+                }],
+                "blank",
                 "blank",
                 ["display-text",
                 function() { return `Your total bonuses are giving you <h2 style="color: #FFFF00; font-size: 26px; text-shadow: #FFFF00 0px 0px 10px;">${format(tmp.l.bonusScore)}</h2> bonus score, generating ${format(tmp.l.bonusPtsGain)} bonus points per second.` }],
+                ["display-text",
+                function() { return `You have <h2 style="color: #FFFF00; font-size: 26px; text-shadow: #FFFF00 0px 0px 10px;">${format(player.l.bonusPts)}</h2> bonus points.` }],
+                "blank",
+                ["buyables", [5]],
             ],
             unlocked(){
                 return hasUpgrade('l', 46)

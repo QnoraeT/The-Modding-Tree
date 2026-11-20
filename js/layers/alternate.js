@@ -1,7 +1,7 @@
 "use strict";
 
 addLayer('a', {
-    name: "rebirths", // This is optional, only used in a few places, If absent it just uses the layer id.
+    name: "alt. prestige", // This is optional, only used in a few places, If absent it just uses the layer id.
     symbol: 'A', // This appears on the layer's node. Default is the id with the first letter capitalized
     position: 2, // Horizontal position within a row. By default it uses the layer id and sorts in alphabetical order
     row: 2, // Row the layer is in on the tree (0 is the first row)
@@ -80,27 +80,35 @@ addLayer('a', {
         }
         let gain = D(1)
         gain = gain.mul(tmp.a.buyables[11].effect)
-        if (hasUpgrade('a', 11)) {
-            gain = gain.mul(upgradeEffect('a', 11))
-        }
 
-        gain = gain.pow(tmp.a.effect)
-        if (challengeCompletions('a', 14).gte(1)) {
-            gain = gain.pow(tmp.a.challenges[14].rewardEffect)
-        }
-        if (challengeCompletions('a', 16).gte(1)) {
-            gain = gain.max(0).add(1).log10().pow(tmp.a.challenges[16].rewardEffect.pet).pow10().sub(1)
+        if (!inChallenge('a', 17)) {
+            if (hasUpgrade('a', 11)) {
+                gain = gain.mul(upgradeEffect('a', 11))
+            }
+    
+            gain = gain.pow(tmp.a.effect)
+            if (challengeCompletions('a', 14).gte(1)) {
+                gain = gain.pow(tmp.a.challenges[14].rewardEffect)
+            }
+            if (challengeCompletions('a', 16).gte(1)) {
+                gain = gain.max(0).add(1).log10().pow(tmp.a.challenges[16].rewardEffect.pet).pow10().sub(1)
+            }
         }
 
         if (inChallenge('a', 11)) {
             gain = gain.max(0).add(1).log10().add(1).pow(Decimal.pow(0.9, tmp.a.challenges[11].getDepths)).sub(1).pow10().sub(1);
+        }
+        if (inChallenge('a', 18)) {
+            gain = gain.max(1).layeradd10(-0.5)
         }
         return gain
     },
     subpointEffect() {
         // return D(1)
 
-        let eff = player.a.bestSubpoints.max(0).add(1).log10().div(10).add(1).pow(2)
+        let eff = challengeCompletions('a', 17).gte(1)
+            ? player.a.bestSubpoints.max(1e10).log10().log10().log10().add(1).pow(0.5)
+            : player.a.bestSubpoints.max(0).add(1).log10().div(10).add(1).pow(2)
         return eff
     },
     energyGain() {
@@ -121,11 +129,15 @@ addLayer('a', {
             ? D(0) 
             : player.a.subpoints.log10().div(3.3).log10().pow(2.5).sub(1).pow10()
 
+        i = i.pow(player.l.bonuses.alternative.add(1))
+
         i = i.floor().max(0)
         return i
     },
     getNextAt() {
         let i = tmp.a.getResetGain
+
+        i = i.root(player.l.bonuses.alternative.add(1))
 
         i = i.add(1).log10().add(1).root(2.5).pow10().mul(3.3).pow10()
         return i
@@ -160,7 +172,11 @@ addLayer('a', {
                 ["prestige-button", ""],
                 "blank",
                 ["display-text",
-                function() { return `You have <h2 style="color: #f44; text-shadow: #f44 0px 0px 10px;">${format(player.a.subpoints)}</h2> alt. points, boosting point gain by ^${format(tmp.a.subpointEffect, 3)}. (${format(tmp.a.subpointGain, 1)}/s)` }],
+                function() { return `You have <h2 style="color: #f44; text-shadow: #f44 0px 0px 10px;">${format(player.a.subpoints)}</h2> alt. points, boosting point gain by 
+                ${challengeCompletions('a', 17).gte(1)
+                        ? '&times;' + format(tmp.a.subpointEffect, 3) + ' to 2nd exponent.'
+                        : '^' + format(tmp.a.subpointEffect, 3) + '.'}
+                (${format(tmp.a.subpointGain, 1)}/s)` }],
                 "blank",
                 ["buyables", [1]],
                 "blank",
@@ -176,7 +192,11 @@ addLayer('a', {
                 ["prestige-button", ""],
                 "blank",
                 ["display-text",
-                function() { return `You have <h2 style="color: #f44; text-shadow: #f44 0px 0px 10px;">${format(player.a.subpoints)}</h2> alt. points, boosting point gain by ^${format(tmp.a.subpointEffect, 3)}. (${format(tmp.a.subpointGain, 1)}/s)` }],
+                function() { return `You have <h2 style="color: #f44; text-shadow: #f44 0px 0px 10px;">${format(player.a.subpoints)}</h2> alt. points, boosting point gain by 
+                ${challengeCompletions('a', 17).gte(1)
+                        ? '&times;' + format(tmp.a.subpointEffect, 3) + ' to 2nd exponent.'
+                        : '^' + format(tmp.a.subpointEffect, 3) + '.'}
+                (${format(tmp.a.subpointGain, 1)}/s)` }],
                 "blank",
                 ["challenges", [1]]
             ],
@@ -190,11 +210,15 @@ addLayer('a', {
                 ["prestige-button", ""],
                 "blank",
                 ["display-text",
-                function() { return `You have <h2 style="color: #f44; text-shadow: #f44 0px 0px 10px;">${format(player.a.subpoints)}</h2> alt. points, boosting point gain by ^${format(tmp.a.subpointEffect, 3)}. (${format(tmp.a.subpointGain, 1)}/s)` }],
+                function() { return `You have <h2 style="color: #f44; text-shadow: #f44 0px 0px 10px;">${format(player.a.subpoints)}</h2> alt. points, boosting point gain by 
+                ${challengeCompletions('a', 17).gte(1)
+                        ? '&times;' + format(tmp.a.subpointEffect, 3) + ' to 2nd exponent.'
+                        : '^' + format(tmp.a.subpointEffect, 3) + '.'}
+                (${format(tmp.a.subpointGain, 1)}/s)` }],
                 ["display-text",
                 function() { return `You have <h2 style="color: #f44; text-shadow: #f44 0px 0px 10px;">${format(player.a.energy)}</h2> energy, decreasing Alt. Buyable 1-4's cost scaling by -${formatPerc(tmp.a.energyEffect, 3)}. (${format(tmp.a.energyGain, 1)}/s)` }],
                 ["display-text",
-                function() { return `<span style="font-size: 8px">This is getting overused, I know it.<span>` }],
+                function() { return `<span style="font-size: 8px">This is getting overused, I know it, but I really like dimension mechanics. I don't know why.<span>` }],
                 "blank",
                 ["buyables", [2]]
             ],
@@ -490,7 +514,7 @@ addLayer('a', {
         },
         35: {
             title: "Upgrade Stacking^ω",
-            description: "[unimp.] For every log2(Alt. Buyable 4 bought) past 4, add 0.1 free upgrades to all upgrades before Upgrade Stacking^4.",
+            description: "For every log2(Alt. Buyable 4 bought) past 4, add 0.1 free upgrades to all upgrades before Upgrade Stacking^4.",
             cost: new Decimal('ee100'),
             unlocked() { return true },
             currencyInternalName: 'subpoints',
@@ -531,9 +555,13 @@ addLayer('a', {
                     if (challengeCompletions('a', 15).gte(1)) {
                         i = i.pow(2)
                     }
-
+                    
                     if (i.gte(25)) {
                         i = i.div(25).sub(1).exp().mul(25)
+                    }
+
+                    if (inChallenge('a', 17)) {
+                        i = i.max(0).add(1).ln().div(3).add(1).pow(3).sub(1)
                     }
                     i = Decimal.mul(j, i)
                     i = i.add(1)
@@ -619,6 +647,9 @@ addLayer('a', {
                     if (i.gte(25)) {
                         i = i.div(25).sub(1).exp().mul(25)
                     }
+                    if (inChallenge('a', 17)) {
+                        i = i.max(0).add(1).ln().div(3).add(1).pow(3).sub(1)
+                    }
                     i = Decimal.mul(j, i)
                     i = i.add(1)
 
@@ -695,6 +726,9 @@ addLayer('a', {
                     }
                     j = j.mul(tmp.a.buyables[15].effect)
 
+                    if (inChallenge('a', 17)) {
+                        i = i.max(0).add(1).ln().div(3).add(1).pow(3).sub(1)
+                    }
                     i = Decimal.mul(j, i)
                     if (!inChallenge('a', 15)) {
                         i = i.add(1)
@@ -758,6 +792,9 @@ addLayer('a', {
                     j = D(0.005)
                     j = j.mul(tmp.a.buyables[15].effect)
 
+                    if (inChallenge('a', 17)) {
+                        i = i.max(0).add(1).ln().div(3).add(1).pow(3).sub(1)
+                    }
                     i = Decimal.mul(j, i)
                     i = i.add(1).pow(tmp.a.buyables[16].effect).sub(1)
                     return i
@@ -810,6 +847,9 @@ addLayer('a', {
 
                     j = D(0.01)
 
+                    if (inChallenge('a', 17)) {
+                        i = i.max(0).add(1).ln().div(3).add(1).pow(3).sub(1)
+                    }
                     i = Decimal.mul(j, i)
                     i = i.add(1)
                     return i
@@ -854,6 +894,9 @@ addLayer('a', {
 
                     j = D(0.5)
 
+                    if (inChallenge('a', 17)) {
+                        i = i.max(0).add(1).ln().div(3).add(1).pow(3).sub(1)
+                    }
                     i = Decimal.mul(j, i)
                     i = i.add(1)
                     return i
@@ -907,6 +950,7 @@ addLayer('a', {
                             let j = D(2).pow(i + 1)
                             
                             eff = sumFactorial(eff.sub(1).max(0), j, D(0.2).mul(Decimal.pow(2, i + 1)))
+                            eff = eff.mul(player.l.bonuses.alternative.pow_base(2))
 
                             return eff;
                         },
@@ -1015,7 +1059,7 @@ addLayer('a', {
                 if (Decimal.isNaN(i)) {
                     // it's likely only NaN because the value is too low and the amount of logs would make it NaN
                     // or something earlier up has caused crap to happen, make it default into a 0 value
-                    console.warn(`[Layer: a, Type: buyable, ID: ${upgrade.id}] NaN detected (set to 0) after layeradd10 in target of id${upgrade.id} before scaling!`)
+                    // console.warn(`[Layer: a, Type: buyable, ID: ${upgrade.id}] NaN detected (set to 0) after layeradd10 in target of id${upgrade.id} before scaling!`)
                     return D(0)
                 }
 
@@ -1178,7 +1222,7 @@ addLayer('a', {
             goal() {
                 return {
                     alt: D(1e40).root(tmp.a.effect.ln().add(1)),
-                    norm: D('ee2e11').log10().log10().root(tmp.a.effect.ln().add(1)).pow10().pow10()
+                    norm: D('ee2e11').log10().root(tmp.a.effect.ln().add(1)).pow10()
                 }
             },
             goalDescription() {
@@ -1208,7 +1252,7 @@ addLayer('a', {
             goal() {
                 return {
                     alt: D('1e1200').root(tmp.a.effect.ln().add(1)),
-                    norm: D('ee5e12').log10().log10().root(tmp.a.effect.ln().add(1)).pow10().pow10()
+                    norm: D('ee5e12').log10().root(tmp.a.effect.ln().add(1)).pow10()
                 }
             },
             goalDescription() {
@@ -1238,7 +1282,7 @@ addLayer('a', {
             goal() {
                 return {
                     alt: D('1e120').root(tmp.a.effect.ln().add(1)),
-                    norm: D('ee10').log10().log10().root(tmp.a.effect.ln().add(1)).pow10().pow10()
+                    norm: D('ee10').log10().root(tmp.a.effect.ln().add(1)).pow10()
                 }
             },
             goalDescription() {
@@ -1268,7 +1312,7 @@ addLayer('a', {
             goal() {
                 return {
                     alt: D('e125').root(tmp.a.effect.ln().add(1)),
-                    norm: D('eee9').log10().log10().root(tmp.a.effect.ln().add(1)).pow10().pow10()
+                    norm: D('eee9').log10().root(tmp.a.effect.ln().add(1)).pow10()
                 }
             },
             goalDescription() {
@@ -1299,7 +1343,7 @@ addLayer('a', {
             goal() {
                 return {
                     alt: D('e20000000').root(tmp.a.effect.ln().add(1)),
-                    norm: D('ee2e30').log10().log10().root(tmp.a.effect.ln().add(1)).pow10().pow10()
+                    norm: D('ee2e30').log10().root(tmp.a.effect.ln().add(1)).pow10()
                 }
             },
             goalDescription() {
@@ -1329,7 +1373,7 @@ addLayer('a', {
             goal() {
                 return {
                     alt: D('e4000000').root(tmp.a.effect.ln().add(1)),
-                    norm: D('eee12').log10().log10().root(tmp.a.effect.ln().add(1)).pow10().pow10()
+                    norm: D('eee12').log10().root(tmp.a.effect.ln().add(1)).pow10()
                 }
             },
             goalDescription() {
@@ -1350,6 +1394,66 @@ addLayer('a', {
             },
             getDepths() {
                 let i = inChallenge('a', 16, true) ? D(1) : D(0)
+
+                return i
+            }
+        },
+        17: {
+            unlocked() {
+                let i = false
+                if (hasMilestone('r', 7)) { i = true }
+                return i
+            },
+            name: "Classical",
+            challengeDescription: "All multiplicative point buyables are additive and only point buyables can influence point gain. Alt. Buyables' effects are drastically reduced and Alt. Points are affected by the same restriction.",
+            goal() {
+                return {
+                    alt: D('e5.00e7').root(tmp.a.effect.ln().add(1)),
+                    norm: D('ee5e8').log10().root(tmp.a.effect.ln().add(1)).pow10()
+                }
+            },
+            goalDescription() {
+                return `Get ${format(tmp.a.challenges[17].goal.alt)} Alt. Points and ${format(tmp.a.challenges[17].goal.norm)} Points.`
+            },
+            canComplete() { return player.a.subpoints.gte(tmp.a.challenges[17].goal.alt) && player.points.gte(tmp.a.challenges[17].goal.norm) },
+            rewardDescription() { return `Alt. Points' boost is improved significantly.` },
+            onEnter() {
+                const SAFE_UPGRADES = [25, 34]
+                
+                player.a.upgrades = player.a.upgrades.filter((value) => { return SAFE_UPGRADES.includes(value) });
+            },
+            getDepths() {
+                let i = inChallenge('a', 17, true) ? D(1) : D(0)
+
+                return i
+            }
+        },
+        18: {
+            unlocked() {
+                let i = false
+                if (hasMilestone('r', 7)) { i = true }
+                return i
+            },
+            name: "Replacement",
+            challengeDescription: "Your point amount is replaced with your prestige energy amount. Alt. Pts. are reduced drastically (by -0.5 to slog).",
+            goal() {
+                return {
+                    alt: D('e2e10').root(tmp.a.effect.ln().add(1)),
+                    norm: D('ee2e10').log10().root(tmp.a.effect.ln().add(1)).pow10()
+                }
+            },
+            goalDescription() {
+                return `Get ${format(tmp.a.challenges[18].goal.alt)} Alt. Points and ${format(tmp.a.challenges[18].goal.norm)} Points.`
+            },
+            canComplete() { return player.a.subpoints.gte(tmp.a.challenges[18].goal.alt) && player.points.gte(tmp.a.challenges[18].goal.norm) },
+            rewardDescription() { return `Unlock Infinite Layers.` },
+            onEnter() {
+                const SAFE_UPGRADES = [25, 34]
+                
+                player.a.upgrades = player.a.upgrades.filter((value) => { return SAFE_UPGRADES.includes(value) });
+            },
+            getDepths() {
+                let i = inChallenge('a', 18, true) ? D(1) : D(0)
 
                 return i
             }

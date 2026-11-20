@@ -604,12 +604,18 @@ addLayer('q', {
                     return `&times;${format(nextEffect.div(currEffect), 2)} point gain.` 
                 },
                 scaleModifEffective(x) {
+                    if (x.gte(1e10)) {
+                        x = x.log10().log10().sub(1).exp().pow10().pow10()
+                    }
                     return x
                 },
                 scaleModifCost(x) {
                     return x
                 },
                 scaleModifTarEff(x) {
+                    if (x.gte(1e10)) {
+                        x = x.log10().log10().ln().add(1).pow10().pow10()
+                    }
                     return x
                 },
                 scaleModifTarCost(x) {
@@ -658,12 +664,18 @@ addLayer('q', {
                     return `&times;${format(nextEffect.div(currEffect), 2)} prestige point gain.` 
                 },
                 scaleModifEffective(x) {
+                    if (x.gte(1e10)) {
+                        x = x.log10().log10().sub(1).exp().pow10().pow10()
+                    }
                     return x
                 },
                 scaleModifCost(x) {
                     return x
                 },
                 scaleModifTarEff(x) {
+                    if (x.gte(1e10)) {
+                        x = x.log10().log10().ln().add(1).pow10().pow10()
+                    }
                     return x
                 },
                 scaleModifTarCost(x) {
@@ -1043,6 +1055,14 @@ addLayer('q', {
                             txt += `</sup>` 
                         }
                     }
+
+                    let hasExtra = false
+                    if (upgrade.type === 0 && (upgrade.num === 1 || upgrade.num === 2)) {
+                        if (!hasExtra) {
+                            txt += `<br>`
+                        }
+                        txt += `<br>Scales exponentially after ${format(1e10)} purchases.`
+                    }
                 } else {
                     txt += `Effect: `
                     txt += upgrade.dispEffect() 
@@ -1113,14 +1133,18 @@ addLayer('q', {
         },
         14: {
             title: "Lucky Pets",
-            description: "Automate Luck Dimensions, Luck Energy's effects are improved, and also boost pet luck.",
+            description: "Automate Luck Dimensions, Luck Energy's effects are improved and also boost pet luck.",
             cost: new Decimal('e5e14'),
             unlocked() { return challengeCompletions('p', 12).gte(20) },
             effect() { 
                 let ret = player.l.energy.max('e1000').log10().log(1000)
                 return ret;
             },
-            effectDisplay() { return `^${format(this.effect(), 3)} to pet luck` }, 
+            effectDisplay() { return `^${format(this.effect(), 3)} to pet luck` },
+            tooltip() { return shiftDown 
+                ? `Effect Formula:<br><span style="font-size: 11px;">log<sub>${format(1e3)}</sub>(log<sub>10</sub>(Luck Energy))</span>` 
+                : undefined
+            },
         },
         15: {
             title: "Dimension Hopper",
@@ -1131,7 +1155,11 @@ addLayer('q', {
                 let ret = player.l.points.max(1).log10().div(10).add(1)
                 return ret;
             },
-            effectDisplay() { return `^${format(this.effect(), 3)}` }, 
+            effectDisplay() { return `^${format(this.effect(), 3)}` },
+            tooltip() { return shiftDown 
+                ? `Effect Formula:<br><span style="font-size: 11px;">1 + 0.1 log<sub>10</sub>(Luck Essence)</span>` 
+                : undefined
+            },
         },
         16: {
             title: "No more of that,",

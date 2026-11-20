@@ -32,6 +32,10 @@ function canBuyBuyable(layer, id) {
 function canAffordPurchase(layer, thing, cost) {
 	if (thing.currencyInternalName) {
 		let name = thing.currencyInternalName
+		// if (layer === 'i') {
+		// 	console.log(`${name} - ${thing.id}`)
+		// 	throw new Error('fuick')
+		// }
 		if (thing.currencyLocation) {
 			return !(thing.currencyLocation[name].lt(cost))
 		}
@@ -44,7 +48,7 @@ function canAffordPurchase(layer, thing, cost) {
 		}
 	}
 	else {
-		return !(player[layer].points.lt(cost))
+		return !(Decimal.lt(player[layer].points, cost))
 	}
 }
 
@@ -338,9 +342,13 @@ document.onkeydown = function (e) {
 		if (player[k.layer].unlocked && tmp[k.layer].hotkeys[k.id].unlocked)
 			k.onPress()
 	}
-    if (key === 'Enter' && e.repeat) {
-        e.preventDefault();
-    }
+
+	// thing that prevents holding enter
+	// i was gonna do this but that made everything kinda annoying even though you're able to cheese
+	// p-challenges in QC3+
+    // if (key === 'Enter' && e.repeat) {
+    //     e.preventDefault();
+    // }
 }
 
 document.onkeyup = function (e) {

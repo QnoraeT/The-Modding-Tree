@@ -301,6 +301,10 @@ addLayer('p', {
         }
 
         i = i.max(0).add(1).log10().add(1).pow(0.6).sub(1).pow10().pow(j)
+
+        if (i.gte('eee10')) {
+            i = i.log10().log10().log10().log10().ln().add(1).pow10().pow10().pow10().pow10()
+        }
         return i
     },
     effectDescription(){
@@ -310,6 +314,7 @@ addLayer('p', {
         let i = player.p.ssTotal
         let j = player.p.ssChalBest
         i = i.add(1).max(0).pow(j.max(1e5).log(1e5).sqrt()).log10().add(1).pow(0.5).sub(1).pow10()
+        i = i.min('eee10')
         return i
     },
     sspGen() {
@@ -592,6 +597,7 @@ addLayer('p', {
         let i = tmp.p.totalBP
         i = i.pow_base('e500')
 
+        i = i.min('eee10')
         return i
     },
     b5ClickMult() {
@@ -751,6 +757,8 @@ addLayer('p', {
                 function() { return `Your total Prestige Energy is ${format(player.p.totalEnergy)}.` }],
                 "blank",
                 ["upgrades", [5, 6]],
+                ["display-text",
+                function() { return player.p.buyables[61].gte('ee6') ? `Your dimensions are becoming strained due to the amount you have. You cannot buy more than ${format('ee12')} of each dimension.` : '' }],
                 ["buyables", [6, 9]],
             ],
             unlocked(){
@@ -980,7 +988,7 @@ addLayer('p', {
             effectDescription() {
                 return `Weaken Point Buyable 4's scaling by -4% weaker every Tetr past 2. Softcapped at -80%.<br>Currently: -${formatPerc(
                     player.p.buyables[53].sub(2).max(0).pow_base(1/0.96).gte(5)
-                        ? player.p.buyables[53].sub(2).div(40).ln().mul(40).mul(0.2).add(5) // this threshold happens at ~40 (42 if we account the -2)
+                        ? player.p.buyables[53].sub(2).log(40).mul(5) // this threshold happens at ~40 (42 if we account the -2)
                         : player.p.buyables[53].sub(2).max(0).pow_base(1/0.96), 2)} softcap strength.`
             },
             done() { return player.p.buyables[53].gte(3) && hasMilestone('r', 2) },
@@ -1050,7 +1058,11 @@ addLayer('p', {
                     j = j.mul(tmp.p.buyables[13].effect.base)
                     if (inChallenge('p', 12) && challengeCompletions('p', 12).gte(9)) { j = j.sub(1).div(3).add(1) }
 
-                    i = Decimal.pow(j, i)
+                    if (inChallenge('a', 17)) {
+                        i = Decimal.mul(j, i).add(1)
+                    } else {
+                        i = Decimal.pow(j, i)
+                    }
 
                     if (challengeCompletions('p', 12).gte(8)) { i = i.log10().pow([1, 1.005, 1.010025, 1.015075125][challengeCompletions('p', 12).sub(7).max(0).min(3).toNumber()]).pow10() }
                     if (inChallenge('p', 12) && challengeCompletions('p', 12).gte(19)) { 
@@ -1221,7 +1233,12 @@ addLayer('p', {
                     if (challengeCompletions('p', 12).gte(4)) { j[1] = j[1].add(0.01) }
                     j[0] = j[0].add(tmp.p.buyables[23].effect.free)
 
-                    i = {free: Decimal.mul(j[0], i), base: Decimal.pow(j[1], i)};
+                    if (inChallenge('a', 17)) {
+                        i = {free: Decimal.mul(j[0], i), base: Decimal.mul(j[1], i).add(1)};
+                    } else {
+                        i = {free: Decimal.mul(j[0], i), base: Decimal.pow(j[1], i)};
+                    }
+
                     return i
                 },
                 dispEffect() {
@@ -1302,7 +1319,12 @@ addLayer('p', {
 
                     j = D(1.01)
                     j = j.add(tmp.p.buyables[33].effect.up4b)
-                    i = Decimal.pow(j, i)
+
+                    if (inChallenge('a', 17)) {
+                        i = Decimal.mul(j, i).add(1)
+                    } else {
+                        i = Decimal.pow(j, i)
+                    }
 
                     if (inChallenge('q', 11)) {
                         if (Decimal.gte(i, 2)) {
@@ -1334,7 +1356,7 @@ addLayer('p', {
                         if (hasMilestone('p', 202)) {
                             pow = pow.mul(
                                 player.p.buyables[53].sub(2).max(0).pow_base(1/0.96).gte(5)
-                                    ? player.p.buyables[53].sub(2).div(40).ln().mul(40).mul(0.2).add(5) // this threshold happens at ~40 (42 if we account the -2)
+                                    ? player.p.buyables[53].sub(2).log(40).mul(5) // this threshold happens at ~40 (42 if we account the -2)
                                     : player.p.buyables[53].sub(2).max(0).pow_base(1/0.96)
                             )
                         }
@@ -1358,7 +1380,7 @@ addLayer('p', {
                         if (hasMilestone('p', 202)) {
                             pow = pow.mul(
                                 player.p.buyables[53].sub(2).max(0).pow_base(1/0.96).gte(5)
-                                    ? player.p.buyables[53].sub(2).div(40).ln().mul(40).mul(0.2).add(5) // this threshold happens at ~40 (42 if we account the -2)
+                                    ? player.p.buyables[53].sub(2).log(40).mul(5) // this threshold happens at ~40 (42 if we account the -2)
                                     : player.p.buyables[53].sub(2).max(0).pow_base(1/0.96)
                             )
                         }
@@ -1422,7 +1444,7 @@ addLayer('p', {
                         j = j.mul(hasUpgrade('p', 211) && hasUpgrade('p', 414) ? 1 : 1.2)
                     }
 
-                    if (hasMilestone('p', 9)) {
+                    if (hasMilestone('p', 9) && !inChallenge('a', 17)) {
                         i = Decimal.mul(j, i).add(1).mul(j.max(0).add(1).ln().div(100).add(1).pow(i.sqrt()))
                     } else {
                         i = Decimal.mul(j, i)
@@ -1508,12 +1530,22 @@ addLayer('p', {
 
                     }
 
-                    i = Decimal.max(player.p.buyables[11], 0).add(1).log2().mul(0.02).mul(i).add(1).mul(Decimal.pow(10, i.div(100)))
+                    if (inChallenge('a', 17)) {
+                        i = Decimal.max(player.p.buyables[11], 0).add(1).log2().mul(0.02).mul(i).add(1)
+                    } else {
+                        i = Decimal.max(player.p.buyables[11], 0).add(1).log2().mul(0.02).mul(i).add(1).mul(Decimal.pow(10, i.div(100)))
+                    }
+
                     if (i.gte('ee6')) {
                         i = i.log10().log(1e6).ln().add(1).pow_base(1e6).pow10()
                     }
 
                     return i
+                },
+                tooltip() {
+                    return shiftDown 
+                        ? `Purchased PB1 is boosting this by ~${format(Decimal.max(player.p.buyables[11], 0).add(1).log2().mul(0.02).mul(player.p.buyables[16]).add(1), 3)}.<br>This effect softcaps at ${format('ee6')}.`
+                        : undefined
                 },
                 dispEffect() {
                     const currEffect = this.effect(player.p.buyables[16])
@@ -1739,6 +1771,10 @@ addLayer('p', {
                         exp: i.ln().mul(j).add(1).root(j).mul(0.5),
                         pps: player.p.essence.add(1).pow(i.mul(0.25).add(1).ln())
                     };
+
+                    if (i.pps.gte('ee10')) {
+                        i.pps = i.pps.log10().log10().log10().ln().add(1).pow10().pow10().pow10()
+                    }
                     return i
                 },
                 dispEffect() {
@@ -2589,6 +2625,9 @@ addLayer('p', {
                             }
                         },
                         scaleModifEffective(x) {
+                            if (x.gte('ee12')) {
+                                return D(Infinity)
+                            }
                             if (hasUpgrade('p', 64)) {
                                 x = x.div(tmp.p.hspGalaxyTotalEffect)
                             }
@@ -2606,6 +2645,9 @@ addLayer('p', {
                             return x
                         },
                         scaleModifTarEff(x) {
+                            if (x.gte('ee12')) {
+                                return D('ee12')
+                            }
                             if (i === 0) {
                                 if (hasUpgrade('p', 105)) {
                                     x = x.mul(100)
@@ -4158,6 +4200,9 @@ addLayer('p', {
                         i = i.log10().mul(10)
                     }
                 }
+                if (i.gte(1e12)) {
+                    i = i.log10().div(12).ln().add(1).mul(12).pow10()
+                }
                 return i
             },
             rewardDisplay() { return `Non-free Point Buyable 1 is &times;${format(this.rewardEffect(), 2)} more effective.` },
@@ -4198,6 +4243,10 @@ addLayer('p', {
                 return ret;
             },
             effectDisplay() { return `-${format(this.effect(), 3)} purchases` }, 
+            tooltip() { return shiftDown 
+                ? `Effect Formula:<br><span style="font-size: 11px;">log<sub>10</sub>(log<sub>10</sub>(Essence))<sup>2</sup></span>` 
+                : undefined
+            }
         },
         13: {
             title: "Designations",
@@ -4214,7 +4263,11 @@ addLayer('p', {
                 let ret = player.p.essence.max(1).log10()
                 return ret;
             },
-            effectDisplay() { return `+${format(this.effect(), 3)}` }, 
+            effectDisplay() { return `+${format(this.effect(), 3)}` },
+            tooltip() { return shiftDown 
+                ? `Effect Formula:<br><span style="font-size: 11px;">log<sub>10</sub>(Essence)</span>` 
+                : undefined
+            }
         },
         15: {
             title: "PBx -> PBx",
@@ -4265,7 +4318,7 @@ addLayer('p', {
         },
         42: {
             title: "Secondary Reward",
-            description: "Challenge Completions multiply point gain.",
+            description: "Challenge Completions double point gain.",
             cost: new Decimal(1e12),
             unlocked() { return hasUpgrade('p', 31) },
             currencyInternalName: 'ssPoints',
@@ -4278,10 +4331,14 @@ addLayer('p', {
                 for (let i in tmp.p.challenges) {
                     ret = ret.add(challengeCompletions('p', i))
                 }
-                ret = ret.pow_base(2)
+                ret = ret.pow_base(2).min('ee6')
                 return ret;
             },
             effectDisplay() { return `&times;${format(this.effect(), 2)}` }, 
+            tooltip() { return shiftDown 
+                ? `Effect Formula:<br><span style="font-size: 11px;">2<sup>Total Chal. Comp.</sup>, capped at ${format('ee6')}</span>` 
+                : undefined
+            }
         },
         43: {
             title: "Upgrade Dampener",
@@ -4297,7 +4354,11 @@ addLayer('p', {
                 let ret = player.p.total.max(1e6).log(1e6).ln().add(1).ln().div(10).add(1)
                 return ret;
             },
-            effectDisplay() { return `-${formatPerc(this.effect(), 2)}` }, 
+            effectDisplay() { return `-${formatPerc(this.effect(), 2)}` },
+            tooltip() { return shiftDown 
+                ? `Effect Formula:<br><span style="font-size: 11px;">/1 + 0.1ln(ln(log<sub>${format(1e6)}</sub>(Prestige Points)))</span>` 
+                : undefined
+            }
         },
         44: {
             title: "Point Pusher",
@@ -4313,7 +4374,11 @@ addLayer('p', {
                 let ret = player.p.ssPoints.max(1e21).div(1e21).pow(0.25)
                 return ret;
             },
-            effectDisplay() { return `&times;${format(this.effect())}` }, 
+            effectDisplay() { return `&times;${format(this.effect())}` },
+            tooltip() { return shiftDown 
+                ? `Effect Formula:<br><span style="font-size: 11px;">(S.S. Points / ${format(1e21)})<sup>0.25</sup></span>` 
+                : undefined
+            }
         },
         45: {
             title: "Prestige Dampener",
@@ -4328,7 +4393,11 @@ addLayer('p', {
             effect() { 
                 return player.p.ssPoints.max(1e10).log10().log10().log(4).mul(0.01).add(1)
             },
-            effectDisplay() { return `-${formatPerc(this.effect())}` }, 
+            effectDisplay() { return `-${formatPerc(this.effect())}` },
+            tooltip() { return shiftDown 
+                ? `Effect Formula:<br><span style="font-size: 11px;">/1 + 0.01 log<sub>4</sub>(log<sub>10</sub>(log<sub>10</sub>(S.S. Points)))</span>` 
+                : undefined
+            }
         },
         51: {
             title: "Enhancer^2",
@@ -4472,7 +4541,11 @@ addLayer('p', {
             effect() { 
                 return player.points.max(0).add(1).log10().add(1).log10().div(5).add(1)
             },
-            effectDisplay() { return `^${format(this.effect(), 2)}` }, 
+            effectDisplay() { return `^${format(this.effect(), 2)}` },
+            tooltip() { return shiftDown 
+                ? `Effect Formula:<br><span style="font-size: 11px;">1 + 0.2 log<sub>10</sub>(log<sub>10</sub>(Points))</span>` 
+                : undefined
+            }
         },
         102: {
             title: "Half a year for the darn upgrades",
@@ -4582,9 +4655,14 @@ addLayer('p', {
             },
             effect() { 
                 let ret = Decimal.max(player.p.points, 1).pow(10)
+                ret = ret.min('ee10')
                 return ret;
             },
             effectDisplay() { return `&times;${format(this.effect())}` },
+            tooltip() { return shiftDown 
+                ? `Effect Formula:<br><span style="font-size: 11px;">Prestige Points<sup>10</sup>, capped at ${format('ee10')}</span>` 
+                : undefined
+            },
             branches: [231],
             style: {
                 "min-width": "135px",
@@ -4652,9 +4730,14 @@ addLayer('p', {
             },
             effect() { 
                 let ret = Decimal.max(player.p.ssPoints, 1).pow(2)
+                ret = ret.min('ee10')
                 return ret;
             },
             effectDisplay() { return `&times;${format(this.effect())}` },
+            tooltip() { return shiftDown 
+                ? `Effect Formula:<br><span style="font-size: 11px;">S.S. Points<sup>2</sup>, capped at ${format('ee10')}</span>` 
+                : undefined
+            },
             branches: [234],
             style: {
                 "min-width": "135px",
@@ -4687,6 +4770,10 @@ addLayer('p', {
                 return ret;
             },
             effectDisplay() { return `^${format(this.effect(), 4)}` },
+            tooltip() { return shiftDown 
+                ? `Effect Formula:<br><span style="font-size: 11px;">1 + ${inChallenge('q', 13) ? 2 : 0.02} ln(Time / 8)</span>` 
+                : undefined
+            },
             branches: [241],
             style: {
                 "min-width": "135px",
@@ -4712,6 +4799,10 @@ addLayer('p', {
                 return ret;
             },
             effectDisplay() { return `^${format(this.effect(), 3)}` },
+            tooltip() { return shiftDown 
+                ? `Effect Formula:<br><span style="font-size: 11px;">1 + ((PB5 Effect - 1) / 2)</span>` 
+                : undefined
+            },
             branches: [242],
             style: {
                 "min-width": "135px",
@@ -5019,6 +5110,10 @@ addLayer('p', {
                 return ret;
             },
             effectDisplay() { return `^${format(this.effect(), 3)}` },
+            tooltip() { return shiftDown 
+                ? `Effect Formula:<br><span style="font-size: 11px;">1 + 0.01 log<sub>10</sub>(Completions)</span>` 
+                : undefined
+            },
             branches: [283],
             style: {
                 "min-width": "135px",
@@ -5223,7 +5318,11 @@ addLayer('p', {
                 }
                 return ret;
             },
-            effectDisplay() { return `&times;${format(this.effect())}` }, 
+            effectDisplay() { return `&times;${format(this.effect())}` },
+            tooltip() { return shiftDown 
+                ? `Effect Formula:<br><span style="font-size: 11px;">HSP<sup>${format(!inChallenge('q', 13) ? 1000 : 5)}</sup></span>` 
+                : undefined
+            },
         },
         402: {
             title: "Just like the old times",
@@ -5242,7 +5341,11 @@ addLayer('p', {
                 }
                 return ret;
             },
-            effectDisplay() { return `&times;${format(this.effect())}` }, 
+            effectDisplay() { return `&times;${format(this.effect())}` },
+            tooltip() { return shiftDown 
+                ? `Effect Formula:<br><span style="font-size: 11px;">HSP<sup>${format(!inChallenge('q', 13) ? 60000 : 5000)}</sup></span>` 
+                : undefined
+            },
         },
         403: {
             title: "Tree Points Mattering?!",
@@ -5261,6 +5364,12 @@ addLayer('p', {
                 return ret;
             },
             effectDisplay() { return `&times;${format(this.effect(), 2)}` }, 
+            tooltip() { return shiftDown 
+                ? inChallenge('q', 13)
+                    ? `Effect Formula:<br><span style="font-size: 11px;">(1 + 0.1 log<sub>10</sub>(Tree Points))<sup>6</sup></span>` 
+                    : `Effect Formula:<br><span style="font-size: 11px;">(20 log<sub>${format(4000)}</sub>(log<sub>10</sub>(Tree Points)))<sup>3</sup></span>` 
+                : undefined
+            },
         },
         404: {
             title: "Branch to Hyper",
@@ -5279,6 +5388,12 @@ addLayer('p', {
                 return ret;
             },
             effectDisplay() { return `&times;${format(this.effect(), 2)}` }, 
+            tooltip() { return shiftDown 
+                ? inChallenge('q', 13)
+                    ? `Effect Formula:<br><span style="font-size: 11px;">(Branch Points / 35)<sup>4.5</sup></span>` 
+                    : `Effect Formula:<br><span style="font-size: 11px;">log<sub>10</sub>(Branch Points)<sup>1.5</sup></span>` 
+                : undefined
+            },
         },
         405: {
             title: "Chaining Scaling",
@@ -5294,7 +5409,11 @@ addLayer('p', {
                 let ret = player.p.hsPoints.max(1e5).log10().mul(2).log10()
                 return ret;
             },
-            effectDisplay() { return `^${format(this.effect(), 3)}` }, 
+            effectDisplay() { return `^${format(this.effect(), 3)}` },
+            tooltip() { return shiftDown 
+                ? `Effect Formula:<br><span style="font-size: 11px;">log<sub>10</sub>(2 log<sub>10</sub>(HSP))</span>` 
+                : undefined
+            },
         },
         411: {
             title: "Diverse Scaling",
@@ -5311,7 +5430,11 @@ addLayer('p', {
                 ret = ret.min(4)
                 return ret;
             },
-            effectDisplay() { return `-${formatPerc(this.effect(), 3)}` }, 
+            effectDisplay() { return `-${formatPerc(this.effect(), 3)}` },
+            tooltip() { return shiftDown 
+                ? `Effect Formula:<br><span style="font-size: 11px;">0.9995<sup>Intervals</sup></span>` 
+                : undefined
+            },
         },
         412: {
             title: "Self-Sustaining Scaling",
@@ -5327,7 +5450,11 @@ addLayer('p', {
                 let ret = player.p.hsPoints.max(1e12).log10().div(12).pow(5).sub(1).div(31)
                 return ret;
             },
-            effectDisplay() { return `+${format(this.effect(), 3)}/s` }, 
+            effectDisplay() { return `+${format(this.effect(), 3)}/s` },
+            tooltip() { return shiftDown 
+                ? `Effect Formula:<br><span style="font-size: 11px;">(log<sub>10</sub>(HSP) / 12)<sup>5</sup> / 31</span>` 
+                : undefined
+            },
         },
         413: {
             title: "Diverse^2 Scaling",
@@ -5343,7 +5470,11 @@ addLayer('p', {
                 let ret = player.p.hsBestGalaxies.pow_base(inChallenge('q', 13) ? 0.9995: 0.99995).recip()
                 return ret;
             },
-            effectDisplay() { return `-${formatPerc(this.effect(), 3)}` }, 
+            effectDisplay() { return `-${formatPerc(this.effect(), 3)}` },
+            tooltip() { return shiftDown 
+                ? `Effect Formula:<br><span style="font-size: 11px;">${inChallenge('q', 13) ? 0.9995: 0.99995}<sup>Intervals</sup></span>` 
+                : undefined
+            },
         },
         414: {
             title: "We just need one more of this",
@@ -5371,7 +5502,11 @@ addLayer('p', {
                 ret = ret.div(30).add(1).pow(12)
                 return ret;
             },
-            effectDisplay() { return `&times;${format(this.effect())}` }, 
+            effectDisplay() { return `&times;${format(this.effect())}` },
+            tooltip() { return shiftDown 
+                ? `Effect Formula:<br><span style="font-size: 11px;">(Time / 30)<sup>12</sup></span>` 
+                : undefined
+            },
         },
         421: {
             title: "And here's the second one!",

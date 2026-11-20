@@ -280,7 +280,7 @@ addLayer('r', {
         },
         8: {
             requirementDescription: "9 rebirths",
-            effectDescription() { return `PC2 is fully kept. PB7 and AB2-6 are automated. Machine 2 is auto-rolled.` },
+            effectDescription() { return `PC2 is fully kept. PB7 and AB2-6 are automated. Machine 2 is auto-rolled. Unlock 2 new alt. challenges.` },
             done() { return player.r.total.gte(9) },
             unlocked() { return hasMilestone('r', 7) }
         },
