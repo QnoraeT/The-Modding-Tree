@@ -238,7 +238,45 @@ function sumHarmonicSeries(x) {
 	return i
 }
 
+function inverseFact(num) {
+    if (Decimal.gte(num, "eee18")) {
+        return Decimal.log10(num);
+    }
+    if (Decimal.gte(num, "eee4")) {
+        return Decimal.log10(num).div(Decimal.log10(num).log10());
+    }
+    // good enough approximation, also newton method bugs out for some reason at higher values
+    if (Decimal.gte(num, "ee6")) {
+        return Decimal.div(num, 2.5066282746310002).ln().div(Math.E).lambertw().add(1).exp().sub(0.5);
+    }
+
+    let f, f_prime;
+
+    let guess;
+    guess = Decimal.div(num, 2.5066282746310002).ln().div(Math.E).lambertw().add(1).exp().sub(0.5);
+
+    for (let i = 0; i < 100; i++) {
+        f = guess.factorial().sub(num);
+        f_prime = guess.factorial().mul(sumHarmonicSeries(guess.add(1)));
+
+        let converged = Decimal.gte(num, Number.MAX_SAFE_INTEGER)
+            ? f.div(f_prime).abs().ln().lt(20)
+            : f.div(f_prime).abs().lt(1e-12);
+        if (converged) {
+            return guess;
+        }
+
+        guess = guess.sub(f.div(f_prime));
+    }
+
+    throw new Error(`Number failed to converge. ${num}`);
+};
+
 // warning: prone to floating point problems for x if start > grow * x by 1e12 or more
 function sumFactorial(x, start, grow) {
 	return Decimal.add(x, Decimal.div(start, grow).sub(1)).factorial().div(Decimal.div(start, grow).sub(1).factorial()).div(Decimal.pow(grow, x).recip())
+}
+
+function invQuad(x, a, b, c) {
+    return Decimal.pow(b, 2).add(Decimal.sub(x, c).mul(a).mul(4)).sqrt().sub(b).div(a).div(2)
 }

@@ -127,11 +127,13 @@ addLayer('r', {
         player.l.maxRand2 = D(1)
         player.l.totalScore2 = D(1)
 
-        player.l.totalRolls3 = D(0)
-        player.l.cooldownRand3 = D(1)
-        player.l.lastRand3 = D(1)
-        player.l.maxRand3 = D(1)
-        player.l.totalScore3 = D(1)
+        if (!hasMilestone('r', 9)) {
+            player.l.totalRolls3 = D(0)
+            player.l.cooldownRand3 = D(1)
+            player.l.lastRand3 = D(1)
+            player.l.maxRand3 = D(1)
+            player.l.totalScore3 = D(1)
+        }
 
         player.l.rollPoints = D(0)
         player.l.rollPointGen = D(0)
@@ -144,7 +146,9 @@ addLayer('r', {
         for (let i in player.l.pets) {
             player.l.pets[i] = D(0)
         }
-        player.l.petEquipped = []
+        if (!hasMilestone('r', 9)) {
+            player.l.petEquipped = []
+        }
         player.l.timeDodecahedronEquipped = D(0)
 
         setBuyableAmount('l', 11, D(0))
@@ -283,6 +287,12 @@ addLayer('r', {
             effectDescription() { return `PC2 is fully kept. PB7 and AB2-6 are automated. Machine 2 is auto-rolled. Unlock 2 new alt. challenges.` },
             done() { return player.r.total.gte(9) },
             unlocked() { return hasMilestone('r', 7) }
+        },
+        9: {
+            requirementDescription: "10 rebirths",
+            effectDescription() { return `Your pets do not un-equip on rebirth-level resets and Machine 3 does not reset on rebirth-level resets. Add an extra sub-tab to AC8's completion. (Infinite Layers)` },
+            done() { return player.r.total.gte(10) },
+            unlocked() { return hasMilestone('r', 8) }
         },
     },
     clickables: {
