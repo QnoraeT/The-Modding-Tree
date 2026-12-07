@@ -3,6 +3,159 @@
 const LAYERS_AVAIL = 8
 const LAYER_NAMES = ["alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta", "theta", "iota", "kappa", "lambda", "mu", "nu", "xi", "omicron", "pi", "rho", "sigma", "tau", "upsilon", "phi", "chi", "psi", "omega"]
 
+/*
+derivation
+
+think of each layer as a cost for a buyable
+the amount of L_n you need to get 1 L_n+1
+then get the target for it... somehow
+
+NOTE: THIS IS USING A LOG SCALE OF ALL RESOURCE AND REQ AMOUNTS!
+Req: 1e20 -> 20
+Req_scale: 1.1
+Root: 4
+Root_scale: 1.1
+
+a = req
+b = req_scale
+c = root
+d = root_scale
+
+L2 = (L1 - (a * b^0)) / (c * d^0)
+L3 = (L2 - (a * b^1)) / (c * d^1)
+L4 = (L3 - (a * b^2)) / (c * d^2)
+L5 = (L3 - (a * b^3)) / (c * d^3)
+...
+
+assuming all ahead currencies need at least **1** of them
+
+
+L2 = L1 / (c * d^0) - (a * b^0) / (c * d^0)
+L3 = L2 / (c * d^1) - (a * b^1) / (c * d^1)
+L4 = L3 / (c * d^2) - (a * b^2) / (c * d^2)
+L5 = L4 / (c * d^3) - (a * b^3) / (c * d^3)
+...
+
+L2(c * d^0) = L1 - (a * b^0)
+L3(c * d^1) = L2 - (a * b^1)
+L4(c * d^2) = L3 - (a * b^2)
+L5(c * d^3) = L4 - (a * b^3)
+...
+
+L2(c * d^0) + (a * b^0) = L1
+L3(c * d^1) + (a * b^1) = L2
+L4(c * d^2) + (a * b^2) = L3
+L5(c * d^3) + (a * b^3) = L4
+...
+
+L1 = L2(c * d^0) + (a * b^0)
+L2 = L3(c * d^1) + (a * b^1)
+L3 = L4(c * d^2) + (a * b^2)
+L4 = L5(c * d^3) + (a * b^3)
+...
+
+L1 = (L3(c * d^1) + (a * b^1))(c * d^0) + (a * b^0)
+L3 = L4(c * d^2) + (a * b^2)
+L4 = L5(c * d^3) + (a * b^3)
+...
+
+L1 = L3(c * d^1)(c * d^0) + (a * b^1)(c * d^0) + (a * b^0)
+L3 = L4(c * d^2) + (a * b^2)
+L4 = L5(c * d^3) + (a * b^3)
+...
+
+L1 = (L4(c * d^2) + (a * b^2))(c * d^1)(c * d^0) + (a * b^1)(c * d^0) + (a * b^0)
+L4 = L5(c * d^3) + (a * b^3)
+...
+
+L1 = L4(c * d^2)(c * d^1)(c * d^0) + (a * b^2)(c * d^1)(c * d^0) + (a * b^1)(c * d^0) + (a * b^0)
+L4 = L5(c * d^3) + (a * b^3)
+...
+
+L1 = (L5(c * d^3) + (a * b^3))(c * d^2)(c * d^1)(c * d^0) + (a * b^2)(c * d^1)(c * d^0) + (a * b^1)(c * d^0) + (a * b^0)
+...
+
+L1 = L5(c * d^3)(c * d^2)(c * d^1)(c * d^0) + (a * b^3)(c * d^2)(c * d^1)(c * d^0) + (a * b^2)(c * d^1)(c * d^0) + (a * b^1)(c * d^0) + (a * b^0)
+...
+
+L1 = L5(c * d^3)(c * d^2)(c * d^1)(c * d^0) 
+    + (a * b^3)(c * d^2)(c * d^1)(c * d^0) 
+    + (a * b^2)(c * d^1)(c * d^0) 
+    + (a * b^1)(c * d^0) 
+    + (a * b^0)
+...
+
+looks like a pattern
+
+L1 = Ln             * product (k = 0 -> n-2) { c * d^k }
+    + (a * b^(n-2)) * product (k = 0 -> n-3) { c * d^k }
+    + (a * b^(n-3)) * product (k = 0 -> n-4) { c * d^k }
+    + (a * b^(n-4)) * product (k = 0 -> n-5) { c * d^k }
+    ...
+    + (a * b^0)     * product (k = 0 -> -1) { c * d^k }
+...
+
+for any integer W
+solution = product (k = 0 -> W) { c * d^k }
+ln(solution) = sum (k = 0 -> W) { ln(c) + k ln(d) }
+ln(solution) = (W+1) ln(c) + ln(d) * sum (k = 0 -> W) { k }
+ln(solution) = (W+1) ln(c) + ln(d) * (W(W+1))/2
+solution = c^(W+1) * d^(W(W+1)/2)
+
+L1 = Ln             * c^(n-2+1) * d^((n-2)(n-2+1)/2)
+    + (a * b^(n-2)) * c^(n-3+1) * d^((n-3)(n-3+1)/2)
+    + (a * b^(n-3)) * c^(n-4+1) * d^((n-4)(n-4+1)/2)
+    + (a * b^(n-4)) * c^(n-5+1) * d^((n-5)(n-5+1)/2)
+    ...
+    + (a * b^0)     * c^(-1+1)  * d^((-1)(-1+1)/2)
+...
+
+L1 = Ln             * c^(n-1) * d^((n-2)(n-1)/2)
+    + (a * b^(n-2)) * c^(n-2) * d^((n-3)(n-2)/2)
+    + (a * b^(n-3)) * c^(n-3) * d^((n-4)(n-3)/2)
+    + (a * b^(n-4)) * c^(n-4) * d^((n-5)(n-4)/2)
+    ...
+    + (a * b^0)     * c^(0)   * d^((-1)(0)/2)
+...
+
+L1 = Ln             * c^(n-1) * d^((n-2)(n-1)/2)
+    + (a * b^(n-2)) * c^(n-2) * d^((n-3)(n-2)/2)
+    + (a * b^(n-3)) * c^(n-3) * d^((n-4)(n-3)/2)
+    + (a * b^(n-4)) * c^(n-4) * d^((n-5)(n-4)/2)
+    ...
+    + (a * b^0)     * c^(0)   * d^((-1)(0)/2)
+...
+
+primary inverse for the first addition:
+assuming you only need 1 of the resource
+L1 = 1 * c^(n-1) * d^((n-2)(n-1)/2)
+L1 = c^(n-1) * d^((n-2)(n-1)/2)
+ln(L1) = (n-1) ln(c) + ((n-2)(n-1)/2) ln(d)
+ln(L1) = 1/2 (n^2 - 3n + 2) ln(d) + ln(c) n - ln(c)
+ln(L1) = 1/2 ln(d) n^2 - 3/2 ln(d) n + ln(d) + ln(c) n - ln(c)
+ln(L1) = (1/2 ln(d)) n^2 + (ln(c) - 3/2 ln(d)) n + (ln(d) - ln(c))
+now you solve for the quadratic
+a = 1/2 ln(d)
+b = ln(c) - 3/2 ln(d)
+c = ln(d) - ln(c)
+ln(L1) = an^2 + bn + c
+
+c = ln(d) - ln(c) - ln(L1)
+0 = an^2 + bn + c
+
+(-b +- sqrt(b^2 - 4ac)) / 2a
+
+
+*/
+function get_layer_estimate(alpha) {
+    let a = tmp.i.layer_scaling.root_scale.log10()
+    let b = tmp.i.layer_scaling.root.log10().sub(tmp.i.layer_scaling.root_scale.log10().mul(1.5))
+    let c = tmp.i.layer_scaling.root_scale.log10().sub(tmp.i.layer_scaling.root.log10()).sub(alpha.log10())
+
+    // take positive of the sqrt
+    return b.pow(2).sub(a.mul(c).mul(4)).sqrt().sub(b).div(a.mul(2))
+}
+
 function full_reset_inf_layers() {
     player.i.best = D(0)
     player.i.total = D(0)
@@ -163,34 +316,22 @@ function reward_eff(upg_count, set, layer_num) {
     if (layer_num.eq(0)) {
         prev_layer_amt = player.i.resources[0]
     } else {
-        // at 6:
-            // layer_num = 6 (index 4), prev = 3
-            // layer_num = 5 (index 3), prev = 2
-            // layer_num = 4 (index 2), prev = 1
-            // layer_num = 3 (index 1), prev = 0
-        // at 7:
-            // layer_num = 7 (index 4), prev = 3
-            // layer_num = 6 (index 3), prev = 2
-            // layer_num = 5 (index 2), prev = 1
-            // layer_num = 4 (index 1), prev = 0
-        if (player.i.highest_layer.gte(5)) {
-            if (player.i.highest_layer.eq(layer_num)) {
-                prev_layer_amt = player.i.resources[3]
-            }
-            if (player.i.highest_layer.sub(1).eq(layer_num)) {
-                prev_layer_amt = player.i.resources[2]
-            }
-            if (player.i.highest_layer.sub(2).eq(layer_num)) {
-                prev_layer_amt = player.i.resources[1]
-            }
-            if (player.i.highest_layer.sub(3).eq(layer_num)) {
-                // use the formula for prestige layer resources
-                // l_2 = l_1.div(1e20 ^ (1.1 ^ layer#)).root(4 * 1.1 ^ layer#)
-                prev_layer_amt = player.i.resources[1].pow(
-                    tmp.i.layer_scaling.root.mul(player.i.highest_layer.sub(1).pow_base(tmp.i.layer_scaling.root_scale))
-                ).mul(
-                    tmp.i.layer_scaling.req.pow(player.i.highest_layer.sub(1).pow_base(tmp.i.layer_scaling.req_scale))
-                )
+        if (player.i.highest_layer.gte(LAYERS_AVAIL)) {
+            for (let i = 0; i <= LAYERS_AVAIL - 2; i++) {
+                if (player.i.highest_layer.sub(i).eq(layer_num)) {
+                    if ((LAYERS_AVAIL - 2) - i === 0) {
+                        // use the formula for prestige layer resources
+                        // l_2 = l_1.div(1e20 ^ (1.1 ^ layer#)).root(4 * 1.1 ^ layer#)
+                        prev_layer_amt = player.i.resources[1].pow(
+                            tmp.i.layer_scaling.root.mul(player.i.highest_layer.sub(1).pow_base(tmp.i.layer_scaling.root_scale))
+                        ).mul(
+                            tmp.i.layer_scaling.req.pow(player.i.highest_layer.sub(1).pow_base(tmp.i.layer_scaling.req_scale))
+                        )
+                    } else {
+                        prev_layer_amt = player.i.resources[(LAYERS_AVAIL - 2) - i]
+                    }
+
+                }
             }
         } else {
             prev_layer_amt = player.i.resources[layer_num.sub(1).max(0).toNumber()]
@@ -201,18 +342,11 @@ function reward_eff(upg_count, set, layer_num) {
     if (layer_num.eq(0)) {
         curr_layer_amt = player.i.resources[0]
     } else {
-        if (player.i.highest_layer.gte(5)) {
-            if (player.i.highest_layer.eq(layer_num)) {
-                curr_layer_amt = player.i.resources[4]
-            }
-            if (player.i.highest_layer.sub(1).eq(layer_num)) {
-                curr_layer_amt = player.i.resources[3]
-            }
-            if (player.i.highest_layer.sub(2).eq(layer_num)) {
-                curr_layer_amt = player.i.resources[2]
-            }
-            if (player.i.highest_layer.sub(3).eq(layer_num)) {
-                curr_layer_amt = player.i.resources[1]
+        if (player.i.highest_layer.gte(LAYERS_AVAIL)) {
+            for (let i = 0; i <= LAYERS_AVAIL - 2; i++) {
+                if (player.i.highest_layer.sub(i).eq(layer_num)) {
+                    curr_layer_amt = player.i.resources[(LAYERS_AVAIL - 1) - i]
+                }
             }
         } else {
             curr_layer_amt = player.i.resources[layer_num.toNumber()]
@@ -415,224 +549,6 @@ addLayer('i', {
             upg_disp_cooldowns: [0, 0, 0, 0, 0, 0, 0, 0],
             stun: 0,
             meta_prest: D(0)
-            /*
-            outside-upgs from rebirth 10
-                1e10 Alpha: Alternate Prestige is raised based on best Alpha.
-                    > ^ alpha.max(10).log10().mul(10).sqrt()
-                1e25 Alpha: Alternate Prestige is generated exponentially.
-                1e100 Alpha: Luck Essence is multiplied by Best Alpha.
-                    > x alpha.max(1e10).log10().div(10)
-                1e308 Alpha: Alternate Dimension multipliers are increased by Best Alpha.
-                    > x alpha.max(2).log2().sqrt().pow_base(2)
-                1e1,000 Alpha: Prestige Points are increased based on best Alpha.
-                    > to 2nd exponent: x alpha.max(10).log10().log10().add(1).root(4)
-                e10,000 Alpha: Bonus Score is raised based on best Alpha.
-                    > ^ alpha.max(1e100).log10().log10().div(2)
-                
-                ee100.000 Qi Points: Alpha is multiplied by Points.
-                    > x points.max('eee10').log10().log10().div(10).root(5)
-                ee1.000 Sp Prestige Points: All IL Buyables are boosted by Prestige Points.
-                    > + prestige.max('eee12').log10().log10().log10().div(12).log2().pow(2).mul(4) %
-                ee1.000 Oc Quaternions: The final layer is multiplied by Quaternions.
-                    > x quat.max('eee21').log10().log10().log10().sub(21).div(6).add(1).pow(6)
-                x7.5 Machine 3 Boost: All resources are boosted by Machine 3's multiplier.
-                    > x m3boost
-                
-            milestones
-                1 MP: You can buy-max all buyables
-                10 MP: Automation happens 1 layer earlier
-                1,000 MP: Automation happens 1 layer earlier (including auto-generation for the next layer)
-                1,000,000 MP: Unlock 
-            challenges
-                x = completions
-
-                ILC1
-                    - Restriction(s):
-                        All Buyables' effects are disabled
-                    - Goal: Reach Layer (4 + 2x)
-                    - Reward: All Buyables are +5% more effective
-                ILC2
-                    - Restriction(s):
-                        All Upgrades' effects are disabled aside from unlocks
-                    - Goal: Reach Layer (4 + 2x)
-                    - Reward: All Upgrades are +5% more effective
-                ILC3
-                    - Restriction(s):
-                        Alpha is reduced by ^0.5
-                    - Goal: Reach Layer (6 + 2x)
-                    - Reward: Alpha is boosted by +^0.02
-                ILC4
-                    - Restriction(s):
-                        All resources are reduced by ^0.75
-                    - Goal: Reach Layer (5 + 2x)
-                    - Reward: All resources are boosted by +^0.01
-                ILC5
-                    - Restriction(s):
-                        All layers scale harsher (1e20/1.1 req, 4/1.1 root -> 1e25/1.25 req, 5/1.2 root)
-                    - Goal: Reach Layer (4 + x)
-                    - Reward: All Beta and above resource effects are increased by +^0.05
-                ILC6
-                    - Restriction(s):
-                        All layers ahead do not boost the previous
-                        Layer scaling is modified (4/1.1 root -> 2/1.2 root) 
-                    - Goal: Reach Layer (4 + 2x)
-                    - Reward: All layers have an additional boost toward the next layer
-                        > resource.max(10).log10().root(2).sub(1).div(3 + layer#).pow10().pow(x)
-                ILC7
-                    - Restriction(s):
-                        Buyables and Upgrades are only 25% as effective
-                        However, every layer above Alpha multiplies all previous layers by 10x
-                    - Goal: Reach Layer (6 + x)
-                    - Reward: All layer requirements are reduced by ^0.9
-            upgrades
-                LP = layer points
-                Every 1 LP needs 2x more MP starting from 1
-                Gain 1 LP per layer after Eta (Layer 7)
-                auto LP is gained
-
-                Every LP gained boosts each layer by +1x
-
-                101: 1 LP: Highest layer is increased by 5x
-                    disables 121, 131 | 101 -> 111: 1 LP: All resources are increased by 3x
-                        111 -> 112: 1 LP: All resources are increased by 5x
-                        112 -> 113: 1 LP: All resources are increased by highest Alpha [formula: x alpha.max(10).log10().div(100).add(1)]
-                    disables 111, 131 | 101 -> 121: 1 LP: Add 2 free levels to all IL Buyable 1s
-                        121 -> 122: 1 LP: Add 2 free levels to all IL Buyable 2s
-                        122 -> 123: 1 LP: Add 2 free levels to all IL Buyable 3s
-                    disables 111, 121 | 101 -> 131: 1 LP: Alpha is increased by 10x
-                        131 -> 132: 1 LP: Alpha is increased by 10x, Highest Layer is increased by 3x
-                        132 -> 133: 1 LP: Alpha is increased by 25x, Highest Layer is increased by 5x
-                            
-                113 OR 123 OR 133 -> 201: 1 LP: All Upgrades scale 5% slower
-
-                    disables 221 | 201 -> 211: 1 LP: All Upgrades scale 5% slower
-                        211 -> 212: 1 LP: Inf-Layers Challenge 1
-                        211 -> 213: 1 LP: Upgrades are 5% more effective
-                        213 -> 214: 1 LP: all IL Buyables generate the previous for reduced effect (+amt * 2^base_amt to previous/s, +log10(max(accu, 1)) to free levels)
-                    disables 211 | 201 -> 221: 1 LP: All IL Buyables scale 5% slower
-                        221 -> 222: 1 LP: Inf-Layers Challenge 2
-                        221 -> 223: 1 LP: all IL Buyables are 5% more effective
-                        223 -> 224: 1 LP: Every 40 upgrades increase upgrade effectiveness by +1%
-
-                214 OR 224 -> 301: 2 LP: Inf-Layers Challenge 3
-                    (301 and ILC3x3) -> 311: 5 LP: Inf-Layers Challenge 6
-                    311 -> 321: Req 5 LP: [PERMANENT] Unlock IL all IL Buyable 4s
-                        > Layer# boosts themselves and the previous layer
-                        > effect: bought.add(1).pow(layer#.max(0).add(1).log10().add(1).sqrt())
-                        > cost: 1e100 * 1e10^x * 1e2^x^2
-                        >      x1e10/L x1e2/L   x1e1/L
-                214 OR 224 -> 302: 2 LP: Inf-Layers Challenge 4
-                    (302 and ILC4x3) -> 312: 5 LP: Inf-Layers Challenge 7
-                    312 -> 322: Req 5 LP: [PERMANENT] IL all IL Buyables sboost the previous layers at a reduced rate (^0.50 for all IL Buyables)
-
-                (301 AND ILC3x1) OR (302 AND ILC4x1)-> 401: 1 LP: All resources are increased by ^1.01
-                401 -> 411: 1 LP: All resources are increased by 10x
-                401 -> 412: 5 LP: All resources are increased by ^1.05
-                401 -> 413: 1 LP: All resources are increased by 10x
-                
-                411 OR 412 OR 413 -> 501: 3 LP: Inf-Layers Challenge 5
-
-                501 -> 511: 1 LP: Total ILC Completions boost the highest layer by 1.4x per completion
-                disables 522 | 511 -> 521: 1 LP: Raise all IL Buyable 2s-3's effects by ^1.25
-                disables 521 | 511 -> 522: 1 LP: Raise all IL Buyable 1s's effect by ^1.25
-
-                521 OR 522 -> 601: Req 8 LP: [PERMANENT] Unlock Color Coordination
-
-
-
-
-
-                COLOR COORDINATION:
-                you may not enter any color if you're in ILC, and vice-versa
-                    Red - Alpha reduced by ^0.5
-                    Green - All non-alpha resources reduced by ^0.5
-                    Blue - Upgrades and Buyables effectiveness reduced by 50%
-
-                    Red - Goal: 1e1000 Alpha
-                        PB: Alpha is increased by Decimal.max(PB_in_challenge, 10).log10().log10().pow(Decimal.log(100, 3)).pow10()
-                            (at it's peak at ~2e23, ~1.61x per OoM)
-                        reward: Alpha increased by ^1.025
-                    Green - Goal: 1e1000 Alpha
-                        PB: Highest layer's resource gain is raised Decimal.max(PB_in_challenge, 10).log10().log10().mul(0.01).add(1)
-                        reward: All resources above Alpha increased by ^1.025
-                    Blue - Goal: 1e1000 Alpha
-                        PB: Upgrades and Buyables are + Decimal.max(PB_in_challenge, 10).log10().log10().mul(2) % more effective
-                        reward: Upgrades and Buyables are +5% more effective
-
-                    (stage 2 colors unlocked w/ permanent tree upgrade)
-                    Yellow - Alpha is reduced by ^0.75 to exponent
-                    Purple - Layer scaling is 5x as fast
-                    Cyan - All upgrades and buyables scale ^2 as fast
-
-                    Yellow - Goal: 1e15000 Alpha
-
-
-                Combined challenges also increase PB (but ngl idk why u would do that instead of doing that directly)
-                    Red + Green - Goal: 1e2000 Alpha
-                        reward: make minor feature Layer Galaxies, which doesn't reset on Meta-Prestige
-                            Requires Layer 7+(3x) (x = bought)
-                            Each upgrade and buyable bought in each layer boosts that layer's resource by (1.2^x)^(total bought)
-                    Red + Blue - Goal: 1e1500 Alpha
-                        reward: make minor feature Layer Shifts, which doesn't reset on Meta-Prestige
-                            Requires Layer x (x = bought)
-                            Do a 2nd highest layer reset to boost first x effective (visible) layers by (x + 1)^(max(x - layer#, 0))
-                            see table ahead
-                    Green + Blue - Goal: 1e1250 Alpha
-                        reward: make minor feature Layer Speed, which doesn't reset on Meta-Prestige
-                            Requires (10^2000 + 10x) Alpha (x = bought)
-                            Boosts gain of all auto-generated resources by x^layer#
-                            Every galaxy raises this effect by +^0.01
-
-                    
-
-                Layer Shifts
-                // x = 1
-                // Alpha:        2x
-                // Beta:         1x
-                // Gamma:        1x
-                // Delta:        1x
-                // Epsilon:      1x
-                
-                // x = 2
-                // Alpha:        9x
-                // Beta:         3x
-                // Gamma:        1x
-                // Delta:        1x
-                // Epsilon:      1x
-                
-                // x = 3
-                // Alpha:       64x
-                // Beta:        16x
-                // Gamma:        4x
-                // Delta:        1x
-                // Epsilon:      1x
-                
-                // x = 4
-                // Alpha:      625x
-                // Beta:       125x
-                // Gamma:       25x
-                // Delta:        5x
-                // Epsilon:      1x
-                
-                // x = 4
-                // Alpha:    7,296x
-                // Beta:     1,216x
-                // Gamma:      216x
-                // Delta:       36x
-                // Epsilon:      6x
-                // Zeta:         1x
-                // Eta:          1x
-                
-                // x = 5
-                // Alpha:  117,649x
-                // Beta:    16,807x
-                // Gamma:    2,401x
-                // Delta:      343x
-                // Epsilon:     49x
-                // Zeta:         7x
-                // Eta:          1x
-            */
-
         }
     },
     color: "#ffffff",
@@ -731,16 +647,21 @@ addLayer('i', {
     },
     meta_prest_gain() {
         // every layer past 5 (Zeta) increases meta-prestige amount by x layer-5
-        // Eta: x1
-        // Theta: x2
-        // Iota: x6
-        // Kappa: x24
+        // Eta: 1
+        // Theta: 2
+        // Iota: 6
+        // Kappa: 24
         // etc.
 
         if (tmp.i.estimated_partial_layer_from_highest.lt(5)) {
             return D(0)
         }
-        return tmp.i.estimated_partial_layer_from_highest.sub(5).factorial()
+        return tmp.i.estimated_partial_layer_from_highest.sub(5).factorial().floor()
+    },
+    meta_prest_next() {
+        if (tmp.i.estimated_partial_layer_from_highest.lt(5)) {
+            return D(1)
+        }
     },
     total_rewards() {
         const arr = [{}, {}, {}, {}, {}]
@@ -976,7 +897,9 @@ addLayer('i', {
                 }
             }
 
-            eff = eff.mul(layer.factorial())
+            if (amt.gt(0)) {
+                eff = eff.mul(layer.factorial())
+            }
 
             // softcap required otherwise you inflate :D
             let softcapStart = D(1e10)
