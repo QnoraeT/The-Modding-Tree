@@ -39,8 +39,14 @@ addLayer('a', {
         if (hasUpgrade('a', 23)) {
             let gen = tmp.a.getResetGain
 
-            player.a.points = player.a.points.add(gen.mul(diff).mul(player.globalTS))
-            player.a.total = player.a.total.add(gen.mul(diff).mul(player.globalTS))
+            if (hasUpgrade('i', 602)) {
+                player.a.points = player.a.points.max(1).mul(gen.max(10).log10().mul(diff).mul(player.globalTS).pow10())
+                player.a.total = player.a.total.max(1).mul(gen.max(10).log10().mul(diff).mul(player.globalTS).pow10())
+            } else {
+                player.a.points = player.a.points.add(gen.mul(diff).mul(player.globalTS))
+                player.a.total = player.a.total.add(gen.mul(diff).mul(player.globalTS))
+            }
+
             player.a.best = player.a.best.max(player.a.points)
         }
 
@@ -130,6 +136,9 @@ addLayer('a', {
             : player.a.subpoints.log10().div(3.3).log10().pow(2.5).sub(1).pow10()
 
         i = i.pow(player.l.bonuses.alternative.add(1))
+        if (hasUpgrade('i', 601)) {
+            i = i.pow(upgradeEffect('i', 601))
+        }
 
         i = i.floor().max(0)
         return i
@@ -137,6 +146,9 @@ addLayer('a', {
     getNextAt() {
         let i = tmp.a.getResetGain
 
+        if (hasUpgrade('i', 601)) {
+            i = i.root(upgradeEffect('i', 601))
+        }
         i = i.root(player.l.bonuses.alternative.add(1))
 
         i = i.add(1).log10().add(1).root(2.5).pow10().mul(3.3).pow10()
@@ -951,6 +963,9 @@ addLayer('a', {
                             
                             eff = sumFactorial(eff.sub(1).max(0), j, D(0.2).mul(Decimal.pow(2, i + 1)))
                             eff = eff.mul(player.l.bonuses.alternative.pow_base(2))
+                            if (hasUpgrade('i', 604)) {
+                                eff = eff.mul(upgradeEffect('i', 604))
+                            }
 
                             return eff;
                         },

@@ -625,6 +625,9 @@ addLayer('l', {
             : player.points.log10().div(9e15).log(1000).add(1).pow(2)
 
         i = i.mul(player.l.bonuses.lucky.add(1))
+        if (hasUpgrade('i', 603)) {
+            i = i.mul(upgradeEffect('i', 603))
+        }
 
         if (!challengeCompletions('a', 13).gte(1)) {
             i = i.sub(player.l.total)
@@ -638,6 +641,9 @@ addLayer('l', {
             i = i.add(player.l.total)
         }
 
+        if (hasUpgrade('i', 603)) {
+            i = i.div(upgradeEffect('i', 603))
+        }
         i = i.div(player.l.bonuses.lucky.add(1))
 
         i = i.add(1).root(2).sub(1).pow_base(1000).mul(9e15).pow10()
@@ -917,6 +923,9 @@ addLayer('l', {
     },
     bonusScore() {
         let score = Object.values(player.l.bonuses).reduce((total, item) => { return total.log2().mul(item.add(1).log2().add(1)).pow_base(2) }, D(2)).log2()
+        if (hasUpgrade('i', 611)) {
+            score = score.pow(upgradeEffect('i', 611))
+        }
         return score
     },
     bonusPtsGain() {

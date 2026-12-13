@@ -290,7 +290,7 @@ addLayer('r', {
         },
         9: {
             requirementDescription: "10 rebirths",
-            effectDescription() { return `Your pets do not un-equip on rebirth-level resets and Machine 3 does not reset on rebirth-level resets. Add an extra sub-tab to AC8's completion. (Infinite Layers)` },
+            effectDescription() { return `Your pets do not un-equip on rebirth-level resets and Machine 3 does not reset on rebirth-level resets. Add 10 extra upgrades to AC8's completion. (Infinite Layers) Unlock Dilation Hell.` },
             done() { return player.r.total.gte(10) },
             unlocked() { return hasMilestone('r', 8) }
         },
@@ -652,6 +652,26 @@ addLayer('r', {
             ],
             unlocked(){
                 return player.r.total.gte(1) || true
+            },
+        },
+        "Dilation Hell": {
+            content: [
+                "main-display",
+                ["prestige-button", ""],
+                "blank",
+/*
+
+
+Rebirth Challenge Rewards are disabled
+Points, Prestige Points, Quaternions, and Alternate Points have their 2nd exponents raised ^0.5
+Alternate Energy boosts Point gain at an increased rate
+Alternate Energy dimensions are reset (but are restored when you leave)
+
+
+*/
+            ],
+            unlocked(){
+                return hasMilestone('r', 9)
             },
         },
     }

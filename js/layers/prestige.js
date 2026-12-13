@@ -505,6 +505,10 @@ addLayer('p', {
         }
         gain = gain.pow(tmp.r.challenges[19].rewardEffect.curr)
 
+        if (hasUpgrade('i', 605)) {
+            gain = gain.max(0).add(1).log10().add(1).pow(upgradeEffect('i', 605)).sub(1).pow10().sub(1)
+        }
+
         if (inChallenge('a', 12)) {
             gain = gain.max(Decimal.layeradd10(tmp.a.challenges[12].getDepths)).layeradd10(tmp.a.challenges[12].getDepths.neg())
         }

@@ -102,6 +102,10 @@ addLayer('q', {
         if (hasUpgrade('p', 274)) {
             i = i.pow(1.1)
         }
+
+        if (i.gte('eee10')) {
+            i = i.log10().log10().log10().mul(1.6).sqrt().mul(2.5).pow10().pow10().pow10()
+        }
         return i
     },
     effectDescription(){

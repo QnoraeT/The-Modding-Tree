@@ -28,7 +28,7 @@ let winText = `You win, I guess, try to get eee10 i dare you >:3`
 
 // If you add new functions anywhere inside of a layer, and those functions have an effect when called, add them here.
 // (The ones here are examples, all official functions are already taken care of)
-var doNotCallTheseFunctionsEveryTick = ["blowUpEverything", "scaleModifEffective", "scaleModifCost", "scaleModifTarEff", "scaleModifTarCost", "rollLol"]
+var doNotCallTheseFunctionsEveryTick = ["blowUpEverything", "scaleModifEffective", "scaleModifCost", "scaleModifTarEff", "scaleModifTarCost", "rollLol", "do_meta_prest_reset"]
 
 function getStartPoints(){
     return new Decimal(modInfo.initialStartPoints)
